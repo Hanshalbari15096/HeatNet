@@ -1,0 +1,599 @@
+"""OpenFOAM CHT case setup for one HeatNet design (Phase 3).
+
+Writes the dictionaries and initial fields for the steady-state conjugate heat transfer
+solver ``chtMultiRegionSimpleFoam`` on a mesh that has already been converted and split
+into the ``fluid`` and ``solid`` regions (Phase 2, ``openfoam.run_mesh_pipeline``).
+
+Physics
+-------
+* Fluid (air): laminar, constant properties, ``rhoConst`` equation of state (density
+  fixed at ``materials.fluid.rho``), no gravity.  Energy equation is the constant-property
+  advection-diffusion equation rho*cp*(u.grad T) = div(k grad T).
+* Solid (aluminium): constant isotropic conductivity, ``heatedBase`` receives the design
+  heat flux ``heat_flux_w_m2``; all other solid outer boundaries are adiabatic.
+* Fluid boundaries: uniform velocity and temperature at ``inlet``, fixed static pressure
+  at ``outlet``, no-slip adiabatic ``top`` wall, no-slip ``fluid_to_solid`` interface.
+* Solid-fluid interfaces are conformal mapped walls coupled with
+  ``compressible::turbulentTemperatureCoupledBaffleMixed`` (works for laminar flow).
+
+All units are SI inside OpenFOAM; the manifest parameters are converted to SI here.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any, Mapping
+
+from heatnet.config import ProjectConfig
+
+P_ATM = 101325.0
+T_STD = 298.15
+
+FLUID_PATCHES = ("frontAndBack", "inlet", "top", "outlet", "fluid_to_solid")
+SOLID_PATCHES = ("frontAndBack", "heatedBase", "solidSides", "solid_to_fluid")
+
+def _fmt(value: float) -> str:
+    return f"{float(value):.10g}"
+
+
+def foam_header(cls: str, obj: str, location: str | None = None) -> str:
+    loc = f'    location    "{location}";\n' if location else ""
+    return (
+        "FoamFile\n{\n"
+        "    version     2.0;\n"
+        "    format      ascii;\n"
+        f"    class       {cls};\n"
+        f"{loc}"
+        f"    object      {obj};\n"
+        "}\n"
+        "// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //\n\n"
+    )
+
+
+REGION_PROPERTIES = foam_header("dictionary", "regionProperties", "constant") + """regions
+(
+    fluid   (fluid)
+    solid   (solid)
+);
+"""
+
+
+# --------------------------------------------------------------------------------------
+# Thermophysical properties
+# --------------------------------------------------------------------------------------
+def fluid_thermophysical_properties(cfg: ProjectConfig) -> str:
+    f = cfg.materials.fluid
+    pr = f["mu"] * f["cp"] / f["k"]
+    return foam_header("dictionary", "thermophysicalProperties", "constant") + f"""thermoType
+{{
+    type            heRhoThermo;
+    mixture         pureMixture;
+    transport       const;
+    thermo          hConst;
+    equationOfState rhoConst;
+    specie          specie;
+    energy          sensibleEnthalpy;
+}}
+
+mixture
+{{
+    specie
+    {{
+        molWeight       28.966;
+    }}
+    thermodynamics
+    {{
+        Cp              {_fmt(f['cp'])};
+        Hf              0;
+    }}
+    transport
+    {{
+        mu              {_fmt(f['mu'])};
+        Pr              {_fmt(pr)};
+    }}
+    equationOfState
+    {{
+        rho             {_fmt(f['rho'])};
+    }}
+}}
+"""
+
+
+def solid_thermophysical_properties(cfg: ProjectConfig) -> str:
+    s = cfg.materials.solid
+    return foam_header("dictionary", "thermophysicalProperties", "constant") + f"""thermoType
+{{
+    type            heSolidThermo;
+    mixture         pureMixture;
+    transport       constIso;
+    thermo          hConst;
+    equationOfState rhoConst;
+    specie          specie;
+    energy          sensibleEnthalpy;
+}}
+
+mixture
+{{
+    specie
+    {{
+        molWeight       26.98;
+    }}
+    thermodynamics
+    {{
+        Hf              0;
+        Sf              0;
+        Cp              {_fmt(s['cp'])};
+    }}
+    transport
+    {{
+        kappa           {_fmt(s['k'])};
+    }}
+    equationOfState
+    {{
+        rho             {_fmt(s['rho'])};
+    }}
+}}
+"""
+
+
+TURBULENCE_PROPERTIES = foam_header("dictionary", "turbulenceProperties", "constant") + """simulationType  laminar;
+"""
+
+GRAVITY = foam_header("dictionary", "g", "constant").replace(
+    "class       dictionary;", "class       uniformDimensionedVectorField;"
+) + """dimensions      [0 1 -2 0 0 0 0];
+value           (0 0 0);
+"""
+
+
+# --------------------------------------------------------------------------------------
+# Solver control
+# --------------------------------------------------------------------------------------
+def control_dict(cfg: ProjectConfig, end_time: int, write_interval: int | None) -> str:
+    wi = end_time if write_interval is None else write_interval
+    return foam_header("dictionary", "controlDict", "system") + f"""application     {cfg.cfd.solver};
+startFrom       startTime;
+startTime       0;
+stopAt          endTime;
+endTime         {end_time};
+deltaT          1;
+writeControl    timeStep;
+writeInterval   {wi};
+purgeWrite      0;
+writeFormat     ascii;
+writePrecision  8;
+writeCompression off;
+timeFormat      general;
+timePrecision   6;
+runTimeModifiable false;
+"""
+
+
+TOP_FV_SCHEMES = foam_header("dictionary", "fvSchemes", "system") + """ddtSchemes {}
+gradSchemes {}
+divSchemes {}
+laplacianSchemes {}
+interpolationSchemes {}
+snGradSchemes {}
+"""
+
+TOP_FV_SOLUTION = foam_header("dictionary", "fvSolution", "system") + """SIMPLE
+{
+    energyCoupling
+    {
+        iterations      5;
+        convergence
+        {
+            h               1e-5;
+        }
+    }
+}
+"""
+
+FLUID_FV_SCHEMES = foam_header("dictionary", "fvSchemes", "system") + """ddtSchemes
+{
+    default         steadyState;
+}
+gradSchemes
+{
+    default         Gauss linear;
+}
+divSchemes
+{
+    default         none;
+    div(phi,U)      bounded Gauss upwind;
+    div(phi,h)      bounded Gauss vanLeer;
+    div(phi,K)      bounded Gauss upwind;
+    div(phid,p)     bounded Gauss upwind;
+    div(((rho*nuEff)*dev2(T(grad(U))))) Gauss linear;
+}
+laplacianSchemes
+{
+    default         Gauss linear limited 0.5;
+}
+interpolationSchemes
+{
+    default         linear;
+}
+snGradSchemes
+{
+    default         limited 0.5;
+}
+"""
+
+FLUID_FV_SOLUTION = foam_header("dictionary", "fvSolution", "system") + """solvers
+{
+    rho
+    {
+        solver          PCG;
+        preconditioner  DIC;
+        tolerance       1e-8;
+        relTol          0;
+    }
+    p_rgh
+    {
+        solver          GAMG;
+        smoother        GaussSeidel;
+        tolerance       1e-8;
+        relTol          0.01;
+    }
+    "(U|h|k|epsilon)"
+    {
+        solver          PBiCGStab;
+        preconditioner  DILU;
+        tolerance       1e-8;
+        relTol          0.05;
+    }
+}
+
+SIMPLE
+{
+    momentumPredictor       yes;
+    nNonOrthogonalCorrectors 1;
+    residualControl
+    {
+        U               1e-5;
+        h               1e-5;
+        p_rgh           1e-5;
+    }
+}
+
+relaxationFactors
+{
+    fields
+    {
+        rho             1.0;
+        p_rgh           0.5;
+    }
+    equations
+    {
+        U               0.5;
+        h               0.5;
+    }
+}
+"""
+
+SOLID_FV_SCHEMES = foam_header("dictionary", "fvSchemes", "system") + """ddtSchemes
+{
+    default         steadyState;
+}
+gradSchemes
+{
+    default         Gauss linear;
+}
+divSchemes
+{
+    default         none;
+}
+laplacianSchemes
+{
+    default         Gauss linear limited 0.5;
+}
+interpolationSchemes
+{
+    default         linear;
+}
+snGradSchemes
+{
+    default         limited 0.5;
+}
+"""
+
+SOLID_FV_SOLUTION = foam_header("dictionary", "fvSolution", "system") + """solvers
+{
+    h
+    {
+        solver          PCG;
+        preconditioner  DIC;
+        tolerance       1e-9;
+        relTol          0.05;
+    }
+}
+
+SIMPLE
+{
+    nNonOrthogonalCorrectors 1;
+    residualControl
+    {
+        h               1e-5;
+    }
+}
+
+relaxationFactors
+{
+    fields
+    {
+    }
+    equations
+    {
+        h               1.0;
+    }
+}
+"""
+
+CHANGE_DICTIONARY = foam_header("dictionary", "changeDictionaryDict", "system") + """boundary
+{
+    frontAndBack
+    {
+        type            empty;
+    }
+}
+"""
+
+
+# --------------------------------------------------------------------------------------
+# Initial / boundary fields
+# --------------------------------------------------------------------------------------
+def fluid_T(inlet_temp_k: float) -> str:
+    t = _fmt(inlet_temp_k)
+    return foam_header("volScalarField", "T", "0") + f"""dimensions      [0 0 0 1 0 0 0];
+internalField   uniform {t};
+boundaryField
+{{
+    frontAndBack
+    {{
+        type            empty;
+    }}
+    inlet
+    {{
+        type            fixedValue;
+        value           uniform {t};
+    }}
+    outlet
+    {{
+        type            zeroGradient;
+    }}
+    top
+    {{
+        type            zeroGradient;
+    }}
+    fluid_to_solid
+    {{
+        type            compressible::turbulentTemperatureCoupledBaffleMixed;
+        Tnbr            T;
+        kappaMethod     fluidThermo;
+        value           uniform {t};
+    }}
+}}
+"""
+
+
+def fluid_U(inlet_velocity_mps: float) -> str:
+    u = _fmt(inlet_velocity_mps)
+    return foam_header("volVectorField", "U", "0") + f"""dimensions      [0 1 -1 0 0 0 0];
+internalField   uniform ({u} 0 0);
+boundaryField
+{{
+    frontAndBack
+    {{
+        type            empty;
+    }}
+    inlet
+    {{
+        type            fixedValue;
+        value           uniform ({u} 0 0);
+    }}
+    outlet
+    {{
+        type            inletOutlet;
+        inletValue      uniform (0 0 0);
+        value           uniform ({u} 0 0);
+    }}
+    top
+    {{
+        type            fixedValue;
+        value           uniform (0 0 0);
+    }}
+    fluid_to_solid
+    {{
+        type            fixedValue;
+        value           uniform (0 0 0);
+    }}
+}}
+"""
+
+
+def fluid_p() -> str:
+    p = _fmt(P_ATM)
+    return foam_header("volScalarField", "p", "0") + f"""dimensions      [1 -1 -2 0 0 0 0];
+internalField   uniform {p};
+boundaryField
+{{
+    frontAndBack
+    {{
+        type            empty;
+    }}
+    inlet
+    {{
+        type            zeroGradient;
+    }}
+    outlet
+    {{
+        type            fixedValue;
+        value           uniform {p};
+    }}
+    top
+    {{
+        type            zeroGradient;
+    }}
+    fluid_to_solid
+    {{
+        type            zeroGradient;
+    }}
+}}
+"""
+
+
+def fluid_p_rgh() -> str:
+    p = _fmt(P_ATM)
+    return foam_header("volScalarField", "p_rgh", "0") + f"""dimensions      [1 -1 -2 0 0 0 0];
+internalField   uniform {p};
+boundaryField
+{{
+    frontAndBack
+    {{
+        type            empty;
+    }}
+    inlet
+    {{
+        type            fixedFluxPressure;
+        value           uniform {p};
+    }}
+    outlet
+    {{
+        type            fixedValue;
+        value           uniform {p};
+    }}
+    top
+    {{
+        type            fixedFluxPressure;
+        value           uniform {p};
+    }}
+    fluid_to_solid
+    {{
+        type            fixedFluxPressure;
+        value           uniform {p};
+    }}
+}}
+"""
+
+
+def solid_T(inlet_temp_k: float, heat_flux_w_m2: float) -> str:
+    t = _fmt(inlet_temp_k)
+    q = _fmt(heat_flux_w_m2)
+    return foam_header("volScalarField", "T", "0") + f"""dimensions      [0 0 0 1 0 0 0];
+internalField   uniform {t};
+boundaryField
+{{
+    frontAndBack
+    {{
+        type            empty;
+    }}
+    heatedBase
+    {{
+        type            externalWallHeatFluxTemperature;
+        mode            flux;
+        q               uniform {q};
+        kappaMethod     solidThermo;
+        value           uniform {t};
+    }}
+    solidSides
+    {{
+        type            zeroGradient;
+    }}
+    solid_to_fluid
+    {{
+        type            compressible::turbulentTemperatureCoupledBaffleMixed;
+        Tnbr            T;
+        kappaMethod     solidThermo;
+        value           uniform {t};
+    }}
+}}
+"""
+
+
+def solid_p() -> str:
+    p = _fmt(P_ATM)
+    return foam_header("volScalarField", "p", "0") + f"""dimensions      [1 -1 -2 0 0 0 0];
+internalField   uniform {p};
+boundaryField
+{{
+    frontAndBack
+    {{
+        type            empty;
+    }}
+    heatedBase
+    {{
+        type            zeroGradient;
+    }}
+    solidSides
+    {{
+        type            zeroGradient;
+    }}
+    solid_to_fluid
+    {{
+        type            zeroGradient;
+    }}
+}}
+"""
+
+
+def write_case_setup(
+    case_dir: str | Path,
+    cfg: ProjectConfig,
+    parameters: Mapping[str, Any],
+    *,
+    end_time: int | None = None,
+    write_interval: int | None = None,
+) -> None:
+    """Write all OpenFOAM dictionaries and 0/ fields for one design configuration.
+
+    Expects ``constant/fluid/polyMesh`` and ``constant/solid/polyMesh`` to exist already.
+    Never touches the mesh data; safe to call again to refresh BCs/properties.
+    """
+    case_dir = Path(case_dir)
+    end = int(end_time if end_time is not None else cfg.cfd.end_time)
+
+    system = case_dir / "system"
+    constant = case_dir / "constant"
+    for region in ("fluid", "solid"):
+        (system / region).mkdir(parents=True, exist_ok=True)
+        (constant / region).mkdir(parents=True, exist_ok=True)
+        (case_dir / "0" / region).mkdir(parents=True, exist_ok=True)
+
+    (system / "controlDict").write_text(control_dict(cfg, end, write_interval), encoding="utf-8")
+    (system / "fvSchemes").write_text(TOP_FV_SCHEMES, encoding="utf-8")
+    (system / "fvSolution").write_text(TOP_FV_SOLUTION, encoding="utf-8")
+    (constant / "regionProperties").write_text(REGION_PROPERTIES, encoding="utf-8")
+
+    (system / "fluid" / "fvSchemes").write_text(FLUID_FV_SCHEMES, encoding="utf-8")
+    (system / "fluid" / "fvSolution").write_text(FLUID_FV_SOLUTION, encoding="utf-8")
+    (system / "fluid" / "changeDictionaryDict").write_text(CHANGE_DICTIONARY, encoding="utf-8")
+    (system / "solid" / "fvSchemes").write_text(SOLID_FV_SCHEMES, encoding="utf-8")
+    (system / "solid" / "fvSolution").write_text(SOLID_FV_SOLUTION, encoding="utf-8")
+    (system / "solid" / "changeDictionaryDict").write_text(CHANGE_DICTIONARY, encoding="utf-8")
+
+    (constant / "fluid" / "thermophysicalProperties").write_text(
+        fluid_thermophysical_properties(cfg), encoding="utf-8"
+    )
+    (constant / "fluid" / "turbulenceProperties").write_text(TURBULENCE_PROPERTIES, encoding="utf-8")
+    (constant / "solid" / "thermophysicalProperties").write_text(
+        solid_thermophysical_properties(cfg), encoding="utf-8"
+    )
+    (constant / "solid" / "turbulenceProperties").write_text(TURBULENCE_PROPERTIES, encoding="utf-8")
+    (constant / "g").write_text(GRAVITY, encoding="utf-8")
+    (constant / "regionProperties").write_text(REGION_PROPERTIES, encoding="utf-8")
+
+    inlet_temp = float(parameters["inlet_temp_k"])
+    velocity = float(parameters["inlet_velocity_mps"])
+    heat_flux = float(parameters["heat_flux_w_m2"])
+
+    fluid0 = case_dir / "0" / "fluid"
+    (fluid0 / "T").write_text(fluid_T(inlet_temp), encoding="utf-8")
+    (fluid0 / "U").write_text(fluid_U(velocity), encoding="utf-8")
+    (fluid0 / "p").write_text(fluid_p(), encoding="utf-8")
+    (fluid0 / "p_rgh").write_text(fluid_p_rgh(), encoding="utf-8")
+
+    solid0 = case_dir / "0" / "solid"
+    (solid0 / "T").write_text(solid_T(inlet_temp, heat_flux), encoding="utf-8")
+    (solid0 / "p").write_text(solid_p(), encoding="utf-8")

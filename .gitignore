@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# Generated artifacts (dataset, checkpoints, reports). Keep the directory skeleton.
+artifacts/**
+!artifacts/**/.gitkeep
+
+# OpenFOAM runtime output
+log.*
+*.foam
+processor*/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

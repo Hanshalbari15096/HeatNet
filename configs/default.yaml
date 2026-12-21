@@ -1,0 +1,243 @@
+# HeatNet - default configuration (Phase 1)
+# Single source of truth for every phase (spec/03-memory-and-context.md, rule 1).
+# Schema: src/heatnet/config.py (pydantic, extra keys rejected). Validate with:
+#   python scripts/check_env.py
+#   python -m pytest tests/test_config.py
+
+project:
+  name: HeatNet
+  version: "0.1.0"
+
+# Master seed. Every stochastic step (sampling, init, shuffling, splits) derives from it.
+seed: 42
+
+paths:
+  artifacts_dir: artifacts
+  raw_openfoam: artifacts/dataset/raw_openfoam
+  graphs: artifacts/dataset/graphs
+  manifest: artifacts/dataset/manifest.csv
+  splits: artifacts/dataset/splits.json
+  scaler: artifacts/dataset/scaler.json
+  checkpoints_dir: artifacts/checkpoints
+  baselines_dir: artifacts/checkpoints/baselines
+  reports_dir: artifacts/reports
+  benchmark_summary: artifacts/reports/benchmark_summary.csv
+  verified_designs: artifacts/reports/top_designs_verified.csv
+  env_report: artifacts/reports/env_check.json
+
+dataset:
+  dimension: 2
+  solid_material: Aluminium
+  fluid_material: Air
+  n_cases: 250
+  n_cases_fallback: 120
+  pilot_cases: 5
+  # Seven-parameter design space (spec/01-data-and-sync.md). Bounds inclusive.
+  parameters:
+    fin_height_mm:
+      min: 5.0
+      max: 30.0
+      unit: mm
+      integer: false
+      description: Conduction length and wetted surface area of each fin.
+    fin_thickness_mm:
+      min: 1.0
+      max: 4.0
+      unit: mm
+      integer: false
+      description: Solid fin thickness (conduction resistance).
+    fin_spacing_mm:
+      min: 2.0
+      max: 10.0
+      unit: mm
+      integer: false
+      description: Clear air channel width between adjacent fins.
+    n_fins:
+      min: 3.0
+      max: 10.0
+      unit: count
+      integer: true
+      description: Discrete number of fins in the array.
+    inlet_velocity_mps:
+      min: 0.5
+      max: 5.0
+      unit: m/s
+      integer: false
+      description: Uniform inlet air velocity (forced convection).
+    heat_flux_w_m2:
+      min: 1000.0
+      max: 20000.0
+      unit: W/m^2
+      integer: false
+      description: Applied heat flux on the heated base of the heat sink.
+    inlet_temp_k:
+      min: 298.0
+      max: 313.0
+      unit: K
+      integer: false
+      description: Ambient inlet air temperature.
+
+materials:
+  # Constant properties (variable-property CHT is out of scope for the PoC).
+  solid:
+    k: 237.0      # W/(m K)  Aluminium
+    rho: 2700.0   # kg/m^3
+    cp: 900.0     # J/(kg K)
+  fluid:
+    k: 0.02624    # W/(m K)  Air ~300 K
+    rho: 1.225    # kg/m^3
+    cp: 1005.0    # J/(kg K)
+    mu: 1.81e-5   # Pa s
+
+geometry:
+  # 2D fin-array domain, all dimensions in millimetres (subject to pilot feasibility check).
+  domain_length_mm: 160.0
+  domain_height_mm: 60.0
+  base_plate_thickness_mm: 4.0
+  # 2D solver is realised as a one-cell-thick extrusion along z.
+  depth_mm: 0.5
+  fin_array_max_length_mm: 150.0
+  min_flow_clearance_mm: 4.0
+
+sampling:
+  method: lhs
+  # 10-case pilot across min/max parameter corners before the full batch (POC-MEMO).
+  pilot_corner_cases: 10
+  feasibility_filter: true
+
+meshing:
+  tool: gmsh
+  element_size_mm: 1.5
+  interface_refinement_mm: 0.4
+  refinement_ratio: 2.0
+  mesh_independence_cases: 3
+  # Characteristic-size multipliers for the mesh-independence study (coarse -> fine).
+  mesh_independence_factors: [1.6, 1.0, 0.65]
+
+cfd:
+  backend: docker
+  image: opencfd/openfoam-default:latest
+  # OpenFOAM multi-region steady-state CHT solver, verified by scripts/check_env.py.
+  # chtMultiRegionSimpleFoam in OpenFOAM <= v10; foamMultiRun (modular multi-region) in v11+.
+  solver: chtMultiRegionSimpleFoam
+  end_time: 1000
+  workers: 8
+  timeout_s: 3600
+  min_iterations: 200
+
+qa:
+  max_final_residual: 1.0e-4
+  max_continuity_error: 1.0e-3
+  energy_balance_rtol: 0.02
+  min_fluid_velocity_magnitude: 1.0e-4
+  max_temperature_k: 600.0
+
+splits:
+  train: 0.70
+  val: 0.10
+  test: 0.20
+  # Held-out geometry families only appear in the test split (leakage-free by design).
+  unseen_geometry_families:
+    - variable_height_fins
+    - mixed_width_fins
+    - asymmetric_spacing
+  high_heat_flux_test_fraction: 0.50
+  # Reserved high-heat-flux band: top 20% of the heat_flux_w_m2 range.
+  high_heat_flux_lower_fraction: 0.80
+
+graph:
+  # Tensor contract (spec/07-architecture.md). Row order defines feature order.
+  node_features:
+    - x
+    - y
+    - is_solid
+    - is_fluid
+    - k
+    - is_inlet
+    - is_heated_base
+    - is_wall
+    - fin_height_mm
+    - fin_thickness_mm
+    - fin_spacing_mm
+    - n_fins
+    - inlet_velocity_mps
+    - heat_flux_w_m2
+    - inlet_temp_k
+  edge_features:
+    - dx
+    - dy
+    - distance
+    - is_interface
+  target: T
+  auxiliary_targets:
+    - u_x
+    - u_y
+
+model:
+  encoder_layers: 2
+  processor_layers: 6
+  decoder_layers: 2
+  hidden_dim: 128
+  dropout: 0.0
+  activation: gelu
+  norm: layernorm
+  residual: true
+
+loss:
+  # L_total = l1*L_data + l2*L_physics + l3*L_boundary + l4*L_interface + l5*L_peak
+  weights:
+    data: 1.0
+    physics: 0.1
+    boundary: 0.1
+    interface: 0.1
+    peak: 0.5
+  # Warm up on L_data before ramping physics/boundary/interface weights (POC-MEMO).
+  warmup_epochs: 10
+  warmup_terms:
+    - physics
+    - boundary
+    - interface
+  grad_clip_norm: 1.0
+
+training:
+  epochs: 300
+  batch_size: 4
+  lr: 1.0e-3
+  weight_decay: 1.0e-5
+  early_stopping_patience: 40
+  experiments:
+    - heatnet_full
+    - heatnet_data_only
+  device: auto
+  num_workers: 0
+
+baselines:
+  enabled:
+    - pod
+    - unet
+    - fno
+  pod_rank: 20
+  unet_base_channels: 32
+  fno_modes: 16
+  fno_width: 32
+
+evaluation:
+  # Quantitative success targets (spec/00-overview.md).
+  rel_l2_max: 0.05
+  peak_mae_k_max: 2.0
+  mae_k_max: 2.0
+  speedup_min: 100.0
+  batch_size: 32
+
+screening:
+  n_candidates: 500
+  top_k: 5
+
+ui:
+  framework: streamlit
+  charting: plotly
+  palette:
+    midnight_navy: "#0D1B2A"
+    slate_blue: "#1B4965"
+    thermal_orange: "#F97316"
+    canvas: "#F8FAFC"

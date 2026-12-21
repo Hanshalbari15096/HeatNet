@@ -1,0 +1,24 @@
+# Core scientific stack
+numpy>=2.0
+scipy>=1.11
+pandas>=2.0
+pyyaml>=6.0
+pydantic>=2.5
+
+# Graph learning & datasets
+torch>=2.2
+torch-geometric>=2.5
+h5py>=3.10
+
+# Meshing & mesh I/O
+gmsh>=4.12
+meshio>=5.3
+
+# Visualization, dashboard & reporting
+matplotlib>=3.8
+plotly>=5.20
+streamlit>=1.35
+
+# Testing
+pytest>=8.0
+packaging>=23.0
