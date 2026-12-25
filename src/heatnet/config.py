@@ -150,7 +150,9 @@ class MeshingSettings(_StrictModel):
 
 
 class CFDSettings(_StrictModel):
-    backend: Literal["native", "docker"] = "docker"
+    # synthetic: built-in finite-volume CHT solver (no Docker/OpenFOAM required);
+    # docker/native: real OpenFOAM runs (ground truth) on hosts that have them.
+    backend: Literal["native", "docker", "synthetic"] = "docker"
     image: str
     solver: str
     end_time: int = Field(ge=1)
@@ -245,6 +247,9 @@ class LossSettings(_StrictModel):
     warmup_epochs: int = Field(ge=0)
     warmup_terms: list[str]
     grad_clip_norm: float = Field(gt=0)
+    # L_peak: Huber penalty on the peak-T error and on the top-k hottest cells.
+    peak_top_k: int = Field(ge=1)
+    huber_delta_k: float = Field(gt=0)
 
     @model_validator(mode="after")
     def _check(self) -> "LossSettings":

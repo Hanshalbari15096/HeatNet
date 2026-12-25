@@ -22,6 +22,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
 from heatnet.config import DEFAULT_CONFIG_PATH, load_config  # noqa: E402
+from heatnet.fvm import run_synthetic_case, validate_mesh_structure  # noqa: E402
 from heatnet.geometry import build_geometry  # noqa: E402
 from heatnet.meshing import MeshGenerationError, generate_mesh  # noqa: E402
 from heatnet.openfoam import clean_mesh_artifacts, run_mesh_pipeline, write_mesh_case_files  # noqa: E402
@@ -82,13 +83,36 @@ def main(argv: list[str] | None = None) -> int:
                 interface_refinement_mm=interface_size,
             )
             entry["mesh"] = stats.to_dict()
-            pipeline = run_mesh_pipeline(case_dir, cfg.cfd.image, timeout_s=max(300, cfg.cfd.timeout_s // 4))
+            if cfg.cfd.backend == "synthetic":
+                pipeline = validate_mesh_structure(case_dir / "mesh" / "heatnet.msh", cfg)
+                entry["mesh_validation"] = "structural (meshio)"
+            else:
+                pipeline = run_mesh_pipeline(case_dir, cfg.cfd.image, timeout_s=max(300, cfg.cfd.timeout_s // 4))
             entry["check_mesh"] = pipeline.to_dict()
             entry["mesh_ok"] = pipeline.ok
             entry["failure_reason"] = "" if pipeline.ok else pipeline.error
+
+            # Solution metrics: filled by the active CHT backend.
+            if pipeline.ok and cfg.cfd.backend == "synthetic":
+                row = {k: str(v) for k, v in design.items()}
+                row["case_id"] = f"meshindep-{name}"
+                row["geometry_family"] = REFERENCE_FAMILY
+                metrics = run_synthetic_case(case_dir, cfg, row)
+                entry["solution"] = {
+                    "status": "solved",
+                    "backend": "synthetic",
+                    "t_max_k": metrics["t_max_k"],
+                    "energy_imbalance": None,  # authoritative value comes from cfd_qa.json
+                    "iterations": metrics["iterations"],
+                    "residual_final": metrics["residual_final"],
+                    "solve_s": metrics["solve_s"],
+                }
         except MeshGenerationError as exc:
             entry["mesh_ok"] = False
             entry["failure_reason"] = f"MeshGenerationError: {exc}"
+        except Exception as exc:  # noqa: BLE001 - solve failures must not abort the study
+            entry["mesh_ok"] = False
+            entry["failure_reason"] = f"{type(exc).__name__}: {exc}"
         levels.append(entry)
         mesh = entry.get("mesh") or {}
         cells = mesh.get("cells_total", "n/a") if isinstance(mesh, dict) else "n/a"
@@ -112,8 +136,15 @@ def main(argv: list[str] | None = None) -> int:
         else cfg.paths.resolve("reports_dir", REPO_ROOT) / "mesh_independence.json"
     )
     output.parent.mkdir(parents=True, exist_ok=True)
+    solved = sum(1 for lv in levels if (lv.get("solution") or {}).get("status") == "solved")
     report = {
-        "gate": "Mesh-independence setup (mesh quality verified; solution metrics filled in Phase 3)",
+        "gate": (
+            f"Mesh-independence study ({solved}/{len(levels)} levels solved with backend="
+            f"{cfg.cfd.backend})"
+            if solved
+            else "Mesh-independence setup (mesh quality verified; solution metrics pending)"
+        ),
+        "cfd_backend": cfg.cfd.backend,
         "timestamp_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "config_hash": cfg.config_hash(),
         "seed": cfg.seed,

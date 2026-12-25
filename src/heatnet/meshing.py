@@ -101,6 +101,9 @@ def generate_mesh(
     mesh-independence study).
     """
     try:
+        from heatnet.env import ensure_local_libs
+
+        ensure_local_libs()  # no-root hosts: preload locally extracted libGLU/libOpenGL
         import gmsh
     except ImportError as exc:  # pragma: no cover - environment dependent
         raise MeshGenerationError("gmsh Python API is not installed (pip install gmsh)") from exc

@@ -181,7 +181,7 @@ TOP_FV_SOLUTION = foam_header("dictionary", "fvSolution", "system") + """SIMPLE
 {
     energyCoupling
     {
-        iterations      5;
+        iterations      2;
         convergence
         {
             h               1e-5;
@@ -202,7 +202,7 @@ divSchemes
 {
     default         none;
     div(phi,U)      bounded Gauss upwind;
-    div(phi,h)      bounded Gauss vanLeer;
+    div(phi,h)      bounded Gauss upwind;
     div(phi,K)      bounded Gauss upwind;
     div(phid,p)     bounded Gauss upwind;
     div(((rho*nuEff)*dev2(T(grad(U))))) Gauss linear;
@@ -242,7 +242,7 @@ FLUID_FV_SOLUTION = foam_header("dictionary", "fvSolution", "system") + """solve
         solver          PBiCGStab;
         preconditioner  DILU;
         tolerance       1e-8;
-        relTol          0.05;
+        relTol          0.01;
     }
 }
 
@@ -263,12 +263,12 @@ relaxationFactors
     fields
     {
         rho             1.0;
-        p_rgh           0.5;
+        p_rgh           0.3;
     }
     equations
     {
-        U               0.5;
-        h               0.5;
+        U               0.3;
+        h               0.4;
     }
 }
 """
@@ -303,16 +303,16 @@ SOLID_FV_SOLUTION = foam_header("dictionary", "fvSolution", "system") + """solve
 {
     h
     {
-        solver          PCG;
-        preconditioner  DIC;
-        tolerance       1e-9;
-        relTol          0.05;
+        solver          GAMG;
+        smoother        GaussSeidel;
+        tolerance       1e-8;
+        relTol          0.01;
     }
 }
 
 SIMPLE
 {
-    nNonOrthogonalCorrectors 1;
+    nNonOrthogonalCorrectors 0;
     residualControl
     {
         h               1e-5;
