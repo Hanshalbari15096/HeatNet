@@ -115,12 +115,14 @@ meshing:
   mesh_independence_factors: [1.6, 1.0, 0.65]
 
 cfd:
-  backend: docker
+  # synthetic: built-in finite-volume CHT solver (works without Docker/OpenFOAM).
+  # Switch to `docker` on hosts with Docker for ground-truth OpenFOAM runs.
+  backend: synthetic
   image: opencfd/openfoam-default:latest
   # OpenFOAM multi-region steady-state CHT solver, verified by scripts/check_env.py.
   # chtMultiRegionSimpleFoam in OpenFOAM <= v10; foamMultiRun (modular multi-region) in v11+.
   solver: chtMultiRegionSimpleFoam
-  end_time: 1000
+  end_time: 2000
   workers: 8
   timeout_s: 3600
   min_iterations: 200
@@ -198,6 +200,8 @@ loss:
     - boundary
     - interface
   grad_clip_norm: 1.0
+  peak_top_k: 10            # hottest GT cells included in the top-k peak penalty
+  huber_delta_k: 2.0        # Huber transition width [K]
 
 training:
   epochs: 300

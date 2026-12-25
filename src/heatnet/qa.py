@@ -446,8 +446,21 @@ def evaluate_case_qa(
                 if abs(outlet_heat_capacity_flux) > 1e-30
                 else float("nan")
             )
-            inlet_temp_mean = float(np.sum(inlet_t * inlet_area) / max(float(inlet_area.sum()), 1e-30))
-            inlet_speed_mean = float(np.sum(-(inlet_u[:, :3] * inlet_vec).sum(axis=1)) / max(float(inlet_area.sum()), 1e-30))
+            # Inlet temperature is validated on the INFLOW faces only: the
+            # synthetic backend uses inletOutlet semantics (T_imposed on inflow,
+            # cell value on locally reversed faces). The area-mean signed speed
+            # over ALL faces (flux / area) is what the velocity projection
+            # normalises, so the speed check uses that.
+            signed_flux = -(inlet_u[:, :3] * inlet_vec).sum(axis=1)  # u.n * A
+            inflow = signed_flux > 0.0
+            area_in = inlet_area[inflow]
+            if float(area_in.sum()) > 0.0:
+                inlet_temp_mean = float(np.sum(inlet_t[inflow] * area_in) / float(area_in.sum()))
+                inlet_speed_mean = float(np.sum(signed_flux[inflow]) / float(area_in.sum()))
+            else:
+                inlet_temp_mean = float("nan")
+                inlet_speed_mean = float("nan")
+            inlet_speed_mean_all = float(np.sum(signed_flux) / max(float(inlet_area.sum()), 1e-30))
 
             # Heated-base area from VTK (cross-check against the geometry value)
             try:
@@ -464,7 +477,7 @@ def evaluate_case_qa(
 
             inlet_ok = (
                 abs(inlet_temp_mean - t_inlet) <= 0.5
-                and abs(abs(inlet_speed_mean) - u_inlet) <= max(0.02 * u_inlet, 1e-6)
+                and abs(abs(inlet_speed_mean_all) - u_inlet) <= max(0.02 * u_inlet, 1e-6)
             )
             outlet_ok = mdot_out > 0.0 and np.isfinite(bulk_outlet_t)
             mass_ok = mass_balance_rel <= 1.0e-2
@@ -472,14 +485,14 @@ def evaluate_case_qa(
             boundary_ok = bool(inlet_ok and outlet_ok and mass_ok and area_ok)
             if not boundary_ok:
                 boundary_detail = (
-                    f"inlet_ok={inlet_ok} (T={inlet_temp_mean:.3f}, U={abs(inlet_speed_mean):.4f}), "
+                    f"inlet_ok={inlet_ok} (T={inlet_temp_mean:.3f}, U={abs(inlet_speed_mean_all):.4f}), "
                     f"outlet_ok={outlet_ok} (mdot={mdot_out:.3e}), mass_balance={mass_balance_rel:.2e}, "
                     f"heated_area_ok={area_ok}"
                 )
             result["boundary_conditions"] = {
                 "inlet_temp_mean_k": inlet_temp_mean,
                 "inlet_temp_target_k": t_inlet,
-                "inlet_speed_mean_mps": abs(inlet_speed_mean),
+                "inlet_speed_mean_mps": abs(inlet_speed_mean_all),
                 "inlet_speed_target_mps": u_inlet,
                 "outlet_mdot_kg_s": mdot_out,
                 "inlet_mdot_kg_s": mdot_in,

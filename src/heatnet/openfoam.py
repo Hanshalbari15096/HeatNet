@@ -350,7 +350,7 @@ def run_mesh_pipeline(case_dir: str | Path, image: str, timeout_s: int = 300) ->
 def run_change_dictionary(case_dir: str | Path, image: str, timeout_s: int = 120) -> dict[str, CommandCheck]:
     """Set patch types (frontAndBack -> empty) with ``changeDictionary`` in both regions."""
     case_dir = Path(case_dir)
-    run_openfoam_script(image, case_dir, CHANGE_DICTIONARY_SCRIPT, timeout_s=timeout_s)
+    result = run_openfoam_script(image, case_dir, CHANGE_DICTIONARY_SCRIPT, timeout_s=timeout_s)
     checks: dict[str, CommandCheck] = {}
     for region in REGIONS:
         rc, text = _read_log(case_dir, f"changeDictionary.{region}")
@@ -360,6 +360,12 @@ def run_change_dictionary(case_dir: str | Path, image: str, timeout_s: int = 120
             ok=ok,
             returncode=rc,
             errors=tuple(_first_fatal(text)) if not ok else (),
+        )
+    if result.returncode != 0 and all(check.returncode is None for check in checks.values()):
+        detail = (result.stderr or result.stdout).strip().replace("\n", " ")[-240:]
+        raise RuntimeError(
+            f"docker failed during changeDictionary (rc={result.returncode})"
+            + (f": {detail}" if detail else "")
         )
     return checks
 

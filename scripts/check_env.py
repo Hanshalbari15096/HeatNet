@@ -101,6 +101,15 @@ def main(argv: list[str] | None = None) -> int:
 
         if args.skip_openfoam:
             checks.append(CheckResult("OpenFOAM", SKIP, "OpenFOAM probe skipped by --skip-openfoam"))
+        elif cfg.cfd.backend == "synthetic":
+            checks.append(
+                CheckResult(
+                    "OpenFOAM",
+                    SKIP,
+                    "cfd.backend=synthetic: built-in finite-volume solver selected; "
+                    "Docker/OpenFOAM not required for this run",
+                )
+            )
         else:
             checks.extend(check_openfoam(cfg.cfd.image, cfg.cfd.solver, timeout=args.openfoam_timeout))
 

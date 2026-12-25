@@ -30,6 +30,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
 from heatnet.config import DEFAULT_CONFIG_PATH, load_config  # noqa: E402
+from heatnet.fvm import validate_mesh_structure  # noqa: E402
 from heatnet.geometry import GeometryError, make_geometry_from_row  # noqa: E402
 from heatnet.manifest import parse_flag, read_manifest, update_manifest  # noqa: E402
 from heatnet.meshing import MeshGenerationError, generate_mesh  # noqa: E402
@@ -114,7 +115,13 @@ def process_case(
         qa["mesh"] = stats.to_dict()
         mesh_cells = stats.cells_total
 
-        pipeline = run_mesh_pipeline(case_dir, cfg.cfd.image, timeout_s=max(300, cfg.cfd.timeout_s // 4))
+        if cfg.cfd.backend == "synthetic":
+            # No Docker/OpenFOAM: validate the mesh structurally (both volumes,
+            # manifold faces, all patches, coupled interface) instead of checkMesh.
+            pipeline = validate_mesh_structure(mesh_file, cfg)
+            qa["mesh_validation"] = "structural (meshio); checkMesh requires Docker/OpenFOAM"
+        else:
+            pipeline = run_mesh_pipeline(case_dir, cfg.cfd.image, timeout_s=max(300, cfg.cfd.timeout_s // 4))
         qa["check_mesh"] = pipeline.to_dict()
         ok = pipeline.ok
         if not ok:
@@ -246,6 +253,12 @@ def main(argv: list[str] | None = None) -> int:
     report_path.parent.mkdir(parents=True, exist_ok=True)
     report = {
         "gate": "Gate 2 (Mesh): checkMesh reports zero fatal errors on all selected cases",
+        "cfd_backend": cfg.cfd.backend,
+        "mesh_check_method": (
+            "structural meshio validation (checkMesh unavailable: cfd.backend=synthetic)"
+            if cfg.cfd.backend == "synthetic"
+            else "OpenFOAM checkMesh"
+        ),
         "timestamp_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "config_hash": cfg.config_hash(),
         "manifest": relative_to_repo(manifest_path),

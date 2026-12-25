@@ -6,8 +6,10 @@ or spawning containers.
 
 from __future__ import annotations
 
+import ctypes
 import importlib
 import importlib.metadata
+import os
 import platform
 import shutil
 import subprocess
@@ -23,6 +25,55 @@ PASS = "PASS"
 WARN = "WARN"
 FAIL = "FAIL"
 SKIP = "SKIP"
+
+# Locally extracted shared libraries for no-root sandboxes (see ensure_local_libs).
+_LOCAL_LIB_DIRS: tuple[Path, ...] = (
+    Path.home() / ".local-libs" / "extracted" / "usr" / "lib" / "x86_64-linux-gnu",
+    Path.home() / ".local-libs" / "extracted" / "usr" / "lib",
+    Path.home() / ".local-libs" / "lib",
+)
+# libGLU.so.1 (gmsh wheel dependency) needs libOpenGL.so.0 first when neither
+# is present system-wide; load order is dependency -> dependent.
+_PRELOAD_SONAMES: tuple[str, ...] = ("libOpenGL.so.0", "libGLU.so.1")
+_local_libs_ready = False
+
+
+def ensure_local_libs() -> list[str]:
+    """Expose locally extracted shared libraries to subsequently imported modules.
+
+    Some CI/sandbox hosts lack system packages such as ``libGLU.so.1`` that the
+    gmsh wheel links against, and there is no root to apt-install them.  When
+    the libraries have been extracted under ``~/.local-libs`` (e.g. via
+    ``dpkg-deb -x``), this helper:
+
+    1. preloads them with ``ctypes.CDLL(..., RTLD_GLOBAL)`` using absolute
+       paths — glibc caches ``LD_LIBRARY_PATH`` for the *current* process at
+       startup, so this in-memory SONAME registration is what actually fixes
+       ``import gmsh``; and
+    2. prepends the directories to ``LD_LIBRARY_PATH`` so *child processes*
+       (gmsh CLI, OpenFOAM tools) resolve them too.
+
+    No-op when the directories do not exist (normal machines).  Idempotent.
+    Returns the list of local lib dirs found.
+    """
+    global _local_libs_ready
+    existing = [str(p) for p in _LOCAL_LIB_DIRS if p.is_dir()]
+    if existing and not _local_libs_ready:
+        current = os.environ.get("LD_LIBRARY_PATH", "")
+        parts = [p for p in current.split(":") if p]
+        os.environ["LD_LIBRARY_PATH"] = ":".join(existing + [p for p in parts if p not in existing])
+        for libdir in _LOCAL_LIB_DIRS:
+            if not libdir.is_dir():
+                continue
+            for soname in _PRELOAD_SONAMES:
+                candidate = libdir / soname
+                if candidate.is_file():
+                    try:
+                        ctypes.CDLL(str(candidate), mode=ctypes.RTLD_GLOBAL)
+                    except OSError:
+                        pass  # wrong arch / unsatisfied deps; importer reports
+        _local_libs_ready = True
+    return existing
 
 # (pip distribution, import name, minimum version)
 REQUIRED_PACKAGES: tuple[tuple[str, str, str], ...] = (
@@ -115,6 +166,7 @@ def _version_tuple(text: str) -> Version | None:
 
 
 def check_packages(requirements: Sequence[tuple[str, str, str]] = REQUIRED_PACKAGES) -> list[CheckResult]:
+    ensure_local_libs()  # gmsh may need locally extracted libGLU/libOpenGL
     results: list[CheckResult] = []
     for dist, import_name, minimum in requirements:
         try:

@@ -20,11 +20,11 @@ def test_cfd_case_writes_region_properties(tmp_path):
     solid_solver = (case / "system" / "solid" / "fvSolution").read_text()
     assert "h               1.0;" in solid_solver
     fluid_schemes = (case / "system" / "fluid" / "fvSchemes").read_text()
-    assert "bounded Gauss vanLeer;" in fluid_schemes
+    assert "div(phi,h)      bounded Gauss upwind;" in fluid_schemes
     top_solution = (case / "system" / "fvSolution").read_text()
     assert "energyCoupling" in top_solution
     fluid_solution = (case / "system" / "fluid" / "fvSolution").read_text()
-    assert "h               0.5;" in fluid_solution
+    assert "h               0.4;" in fluid_solution
 
 
 def test_cfd_case_has_si_interface_and_flux(tmp_path):

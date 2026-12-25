@@ -31,6 +31,7 @@ sys.path.insert(0, str(REPO_ROOT / "src"))
 
 from heatnet.cfd_case import write_case_setup  # noqa: E402
 from heatnet.config import DEFAULT_CONFIG_PATH, load_config  # noqa: E402
+from heatnet.fvm import run_synthetic_case  # noqa: E402
 from heatnet.manifest import read_manifest, update_manifest  # noqa: E402
 from heatnet.openfoam import (  # noqa: E402
     polymesh_max_extent,
@@ -143,29 +144,39 @@ def run_one(case_id: str, row: dict[str, str], cfg, raw_root: Path) -> tuple[str
         "config_hash": cfg.config_hash(),
     }
     try:
-        prep = prepare_case(case_dir, cfg, row)
-        staging.update(prep)
+        if cfg.cfd.backend == "synthetic":
+            # Built-in finite-volume CHT solver: needs only mesh/heatnet.msh,
+            # writes the same log + VTK artifacts the QA layer parses.
+            fvm_result = run_synthetic_case(case_dir, cfg, row)
+            staging["synthetic_solve"] = fvm_result
+            log_path = case_dir / f"log.{cfg.cfd.solver}"
+            log_text = log_path.read_text(encoding="utf-8", errors="replace") if log_path.exists() else ""
+            rc_value = 0
+            vtk_rc = 0
+        else:
+            prep = prepare_case(case_dir, cfg, row)
+            staging.update(prep)
 
-        cd_checks = run_change_dictionary(case_dir, cfg.cfd.image, timeout_s=120)
-        failed_cd = [name for name, check in cd_checks.items() if not check.ok]
-        if failed_cd:
-            raise RuntimeError("changeDictionary failed: " + ", ".join(failed_cd))
+            cd_checks = run_change_dictionary(case_dir, cfg.cfd.image, timeout_s=120)
+            failed_cd = [name for name, check in cd_checks.items() if not check.ok]
+            if failed_cd:
+                raise RuntimeError("changeDictionary failed: " + ", ".join(failed_cd))
 
-        solver_result = run_solver(
-            case_dir, cfg.cfd.image, cfg.cfd.solver, cfg.cfd.timeout_s, cfg.cfd.timeout_s + 180
-        )
-        rc_path = case_dir / f"log.{cfg.cfd.solver}.rc"
-        rc_value = int(rc_path.read_text().strip()) if rc_path.exists() else solver_result.returncode
-        log_path = case_dir / f"log.{cfg.cfd.solver}"
-        log_text = log_path.read_text(encoding="utf-8", errors="replace") if log_path.exists() else ""
-        if rc_value != 0 or "FOAM FATAL" in log_text or not log_text.rstrip().endswith("End"):
-            raise RuntimeError(f"solver failed rc={rc_value}; see log.{cfg.cfd.solver}")
+            solver_result = run_solver(
+                case_dir, cfg.cfd.image, cfg.cfd.solver, cfg.cfd.timeout_s, cfg.cfd.timeout_s + 180
+            )
+            rc_path = case_dir / f"log.{cfg.cfd.solver}.rc"
+            rc_value = int(rc_path.read_text().strip()) if rc_path.exists() else solver_result.returncode
+            log_path = case_dir / f"log.{cfg.cfd.solver}"
+            log_text = log_path.read_text(encoding="utf-8", errors="replace") if log_path.exists() else ""
+            if rc_value != 0 or "FOAM FATAL" in log_text or not log_text.rstrip().endswith("End"):
+                raise RuntimeError(f"solver failed rc={rc_value}; see log.{cfg.cfd.solver}")
 
-        vtk_result = run_vtk_export(case_dir, cfg.cfd.image, timeout_s=300)
-        vtk_rc_path = case_dir / "log.foamToVTK.rc"
-        vtk_rc = int(vtk_rc_path.read_text().strip()) if vtk_rc_path.exists() else vtk_result.returncode
-        if vtk_rc != 0:
-            raise RuntimeError(f"foamToVTK failed rc={vtk_rc}; see log.foamToVTK.fluid / .solid")
+            vtk_result = run_vtk_export(case_dir, cfg.cfd.image, timeout_s=300)
+            vtk_rc_path = case_dir / "log.foamToVTK.rc"
+            vtk_rc = int(vtk_rc_path.read_text().strip()) if vtk_rc_path.exists() else vtk_result.returncode
+            if vtk_rc != 0:
+                raise RuntimeError(f"foamToVTK failed rc={vtk_rc}; see log.foamToVTK.fluid / .solid")
 
         qa_result = evaluate_case_qa(case_dir, cfg, row, log_text=log_text)
         qa_result.update(staging)
@@ -202,14 +213,20 @@ def main(argv: list[str] | None = None) -> int:
     workers = args.workers if args.workers is not None else cfg.cfd.workers
     raw_root = cfg.paths.resolve("raw_openfoam", REPO_ROOT)
     updates: dict[str, dict[str, object]] = {}
-    print(f"HeatNet CFD batch: {len(selected)} case(s), {workers} worker(s), image {cfg.cfd.image}")
+    target = f"backend={cfg.cfd.backend}" if cfg.cfd.backend == "synthetic" else f"image {cfg.cfd.image}"
+    print(f"HeatNet CFD batch: {len(selected)} case(s), {workers} worker(s), {target}")
     print(f"Manifest: {manifest_path}")
     print("-" * 72)
 
+    consecutive_docker_fails = 0
+    aborted_for_docker = False
+    max_docker_fails = 3
     with ThreadPoolExecutor(max_workers=workers) as pool:
         futures = {pool.submit(run_one, row["case_id"], row, cfg, raw_root): row["case_id"] for row in selected}
         for future in as_completed(futures):
             cid = futures[future]
+            if future.cancelled():
+                continue
             try:
                 case_id, qa = future.result()
             except Exception as exc:  # noqa: BLE001
@@ -219,6 +236,7 @@ def main(argv: list[str] | None = None) -> int:
             t_max = qa.get("t_max_k", "")
             runtime = qa.get("cfd_runtime_s", "")
             if ok:
+                consecutive_docker_fails = 0
                 updates[case_id] = {
                     "status": "solved",
                     "qa_status": "pass",
@@ -229,6 +247,8 @@ def main(argv: list[str] | None = None) -> int:
                 bits = f"Tmax={float(t_max):.1f}K runtime={runtime}s"
             else:
                 reason = str(qa.get("failure_reason") or ", ".join(qa.get("reasons", ())))
+                is_docker_err = "docker failed" in reason.lower() or "rc=125" in reason.lower()
+                consecutive_docker_fails = consecutive_docker_fails + 1 if is_docker_err else 0
                 updates[case_id] = {
                     "status": "failed",
                     "qa_status": "fail",
@@ -238,6 +258,14 @@ def main(argv: list[str] | None = None) -> int:
                 }
                 bits = f"reason={reason}"
             print(f"[{'PASS' if ok else 'FAIL'}] {case_id}  {bits}")
+            if consecutive_docker_fails >= max_docker_fails and not aborted_for_docker:
+                aborted_for_docker = True
+                print(
+                    f"ABORTING batch after {consecutive_docker_fails} consecutive Docker failures "
+                    "(restart Docker Desktop and re-run with fewer --workers)."
+                )
+                for pending in futures:
+                    pending.cancel()
 
     update_manifest(manifest_path, updates)
     passed = sum(1 for u in updates.values() if u.get("qa_status") == "pass")
