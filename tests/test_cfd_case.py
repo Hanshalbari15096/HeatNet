@@ -27,7 +27,7 @@ def test_cfd_case_writes_region_properties(tmp_path):
     assert "h               0.4;" in fluid_solution
     assert "kOmegaSST" in (case / "constant" / "fluid" / "turbulenceProperties").read_text()
     assert "laminar" in (case / "constant" / "solid" / "turbulenceProperties").read_text()
-    for field in ("k", "omega", "nut"):
+    for field in ("k", "omega", "nut", "alphat"):
         assert (case / "0" / "fluid" / field).is_file()
 
 
