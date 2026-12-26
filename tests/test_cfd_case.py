@@ -70,7 +70,7 @@ def test_ensure_fluid_wall_patch_types_rewrites_boundary(tmp_path):
         "    frontAndBack\n    {\n        type empty;\n        faces (0);\n    }\n"
         "    inlet\n    {\n        type patch;\n        faces (1);\n    }\n"
         "    top\n    {\n        type patch;\n        faces (2);\n    }\n"
-        "    fluid_to_solid\n    {\n        type patch;\n        faces (3);\n    }\n"
+        "    fluid_to_solid\n    {\n        type mappedWall;\n        sampleRegion solid;\n        samplePatch solid_to_fluid;\n        faces (3);\n    }\n"
         "    outlet\n    {\n        type patch;\n        faces (4);\n    }\n"
         ")\n"
     )
@@ -80,6 +80,7 @@ def test_ensure_fluid_wall_patch_types_rewrites_boundary(tmp_path):
     assert text.count("type wall;") == 2
     assert "type empty;" in text
     assert text.count("type patch;") == 2  # inlet/outlet untouched
+    assert "sampleRegion solid;" in text  # mappedWall extras preserved (inert)
     # idempotent
     ensure_fluid_wall_patch_types(tmp_path)
     assert boundary.read_text().count("type wall;") == 2
