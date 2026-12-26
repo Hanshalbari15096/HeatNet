@@ -238,6 +238,10 @@ snGradSchemes
 {
     default         limited 0.5;
 }
+wallDist
+{
+    method          meshWave;
+}
 """
 
 FLUID_FV_SOLUTION = foam_header("dictionary", "fvSolution", "system") + """solvers
