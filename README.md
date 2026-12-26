@@ -12,8 +12,8 @@
 [![Tests](https://img.shields.io/badge/Tests-141_passing-green.svg?style=for-the-badge)](tests/)
 
 [![Dataset](https://img.shields.io/badge/🤗_Dataset-HuggingFace-yellow.svg?style=for-the-badge)](https://huggingface.co/datasets/Hanshal15096/heatnet-cht-2d)
-[![Live Demo](https://img.shields.io/badge/🚀_Live_Demo-Vercel-black.svg?style=for-the-badge)](https://heatnet-zeta.vercel.app)
-[![Custom Domain](https://img.shields.io/badge/🌐_heatnet.hanshalbari.dev-lightgrey.svg?style=for-the-badge)](https://heatnet.hanshalbari.dev)
+[![Live Demo](https://img.shields.io/badge/🚀_Live_Demo-heatnet.hanshalbari.dev-F97316.svg?style=for-the-badge)](https://heatnet.hanshalbari.dev)
+[![Vercel](https://img.shields.io/badge/▲️_Vercel-heatnet-zeta.vercel.app-black.svg?style=for-the-badge)](https://heatnet-zeta.vercel.app)
 
 ---
 
@@ -449,19 +449,51 @@ print(ds)
 ## 🚀 Deployment
 
 The interactive showcase lives in [`website/`](website/) — plain HTML/CSS/JS, no build step, no server.
+It is published twice from that one folder: to **GitHub Pages** on your own domain, and to **Vercel**
+straight from the Git history.
 
 <div align="center">
 
-| | 🌐 Custom domain | ▲️ Vercel |
+| | 🌐 Your domain | ▲️ Vercel |
 |:--|:--|:--|
-| **URL** | heatnet.hanshalbari.dev | heatnet-zeta.vercel.app |
-| **Stack** | Vercel + Name.com DNS | Vercel (GitHub integration) |
-| **Trigger** | push to `main` | push to `main` |
+| **URL** | [heatnet.hanshalbari.dev](https://heatnet.hanshalbari.dev) | [heatnet-zeta.vercel.app](https://heatnet-zeta.vercel.app) |
+| **Hosting** | GitHub Pages | Vercel (GitHub integration) |
+| **Published from** | `main` → `/website` | `main` → root directory `website` |
 | **Auth** | none — open to everyone | Vercel login, until team protection is disabled |
+| **TLS** | auto-issued by GitHub | auto-issued by Vercel |
 
 </div>
 
-### ▲️ Vercel
+### 🌐 GitHub Pages — heatnet.hanshalbari.dev
+
+Your own domain, no Vercel account, no login. Everything is already in the repo:
+
+| File | Purpose |
+|:--|:--|
+| [`website/CNAME`](website/CNAME) | tells GitHub Pages which domain this site owns |
+| [`website/.nojekyll`](website/.nojekyll) | publishes the files verbatim instead of running them through Jekyll |
+
+**One-time setup — enable Pages for the repository:**
+
+1. Open **Settings → Pages** for this repo
+2. **Source:** `Deploy from a branch`
+3. **Branch:** `main`, **folder:** `/website`
+4. **Save**
+
+GitHub builds the site, verifies the domain and issues the certificate automatically.
+`hanshalbari.dev` is already a verified GitHub Pages domain, so the `heatnet` subdomain is
+verified with it — no TXT challenge needed.
+
+**DNS — one record at Name.com** (where `hanshalbari.dev` is hosted):
+
+| Type | Host | Answer |
+|:--|:--|:--|
+| `CNAME` | `heatnet` | `hanshalbari15096.github.io` |
+
+After that record propagates the site is live at **https://heatnet.hanshalbari.dev**
+(and at `https://hanshalbari15096.github.io/HeatNet/`).
+
+### ▲️ Vercel — heatnet-zeta.vercel.app
 
 The Vercel project is linked directly to this repository, so **every push to `main` redeploys automatically** — no manual step.
 
@@ -483,7 +515,7 @@ vercel --prod                             # deploy the current branch
 ```
 
 <details>
-<summary>⚠️ <b>Making the Vercel URL public</b></summary>
+<summary>⚠️ <b>Making the Vercel URL public too</b></summary>
 
 The team has **Deployment Protection** enabled, so `heatnet-zeta.vercel.app` asks visitors to
 sign in to Vercel. To publish it openly:
@@ -504,25 +536,6 @@ sign in to Vercel. To publish it openly:
 
 </details>
 
-### 🌐 Custom domain (public, no login)
-
-The domain **`heatnet.hanshalbari.dev`** is already assigned to the Vercel project. Custom domains
-are exempt from the team's Deployment Protection, so once DNS points at Vercel this URL is open to
-everyone — no Vercel account needed.
-
-Everything is done except one DNS record at **Name.com** (where `hanshalbari.dev` is hosted):
-
-| Type | Host | Value |
-|:--|:--|:--|
-| `CNAME` | `heatnet` | `cname.vercel-dns.com` |
-
-> Vercel also accepts `c8951dfbb1ab8157.vercel-dns-017.com` as the target. Certificates are issued
-> automatically once the record propagates (usually under a minute).
-
-After the record is added, the site is reachable at:
-
-**https://heatnet.hanshalbari.dev**
-
 ---
 
 ## 📚 References
@@ -530,7 +543,7 @@ After the record is added, the site is reachable at:
 - **Spec:** [`spec/`](spec/) — Original build plan (8 phases, 6 gates)
 - **Config:** [`configs/default.yaml`](configs/default.yaml) — Single source of truth
 - **Dataset:** [Hugging Face — heatnet-cht-2d](https://huggingface.co/datasets/Hanshal15096/heatnet-cht-2d)
-- **Live Demo:** [heatnet-zeta.vercel.app](https://heatnet-zeta.vercel.app) · [heatnet.hanshalbari.dev](https://heatnet.hanshalbari.dev)
+- **Live Demo:** [heatnet.hanshalbari.dev](https://heatnet.hanshalbari.dev) · [heatnet-zeta.vercel.app](https://heatnet-zeta.vercel.app)
 
 ---
 
@@ -542,7 +555,7 @@ After the record is added, the site is reachable at:
 
 [![GitHub](https://img.shields.io/badge/GitHub-Repository-black.svg?style=for-the-badge&logo=github)](https://github.com/Hanshalbari15096/HeatNet)
 [![HuggingFace](https://img.shields.io/badge/🤗_Dataset-yellow.svg?style=for-the-badge)](https://huggingface.co/datasets/Hanshal15096/heatnet-cht-2d)
-[![Vercel](https://img.shields.io/badge/🚀_Live_Demo-black.svg?style=for-the-badge)](https://heatnet-zeta.vercel.app)
-[![Custom Domain](https://img.shields.io/badge/🌐_heatnet.hanshalbari.dev-lightgrey.svg?style=for-the-badge)](https://heatnet.hanshalbari.dev)
+[![Live Demo](https://img.shields.io/badge/🚀_Live_Demo-heatnet.hanshalbari.dev-F97316.svg?style=for-the-badge)](https://heatnet.hanshalbari.dev)
+[![Vercel](https://img.shields.io/badge/▲️_Vercel-black.svg?style=for-the-badge)](https://heatnet-zeta.vercel.app)
 
 </div>
