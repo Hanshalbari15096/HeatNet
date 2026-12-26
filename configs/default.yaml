@@ -125,7 +125,10 @@ cfd:
   # OpenFOAM multi-region steady-state CHT solver, verified by scripts/check_env.py.
   # chtMultiRegionSimpleFoam in OpenFOAM <= v10; foamMultiRun (modular multi-region) in v11+.
   solver: chtMultiRegionSimpleFoam
-  end_time: 2000
+  # Iteration cap for steady SIMPLE solves. Easy cases stop early via
+  # residualControl (1e-5); the cap only binds hard corner cases — the
+  # all-maxima pilot case still had p_rgh residual 2.35e-2 at 2000.
+  end_time: 6000
   workers: 8
   timeout_s: 3600
   min_iterations: 200

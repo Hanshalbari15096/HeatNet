@@ -249,7 +249,7 @@ FLUID_FV_SOLUTION = foam_header("dictionary", "fvSolution", "system") + """solve
 SIMPLE
 {
     momentumPredictor       yes;
-    nNonOrthogonalCorrectors 1;
+    nNonOrthogonalCorrectors 2;
     residualControl
     {
         U               1e-5;
