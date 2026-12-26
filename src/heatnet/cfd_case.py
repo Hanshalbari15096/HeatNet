@@ -629,9 +629,10 @@ def fluid_alphat() -> str:
     The energy equation reads ``alphat`` alongside ``nut``; omitting it makes
     the solver abort at startup ("cannot find file 0/fluid/alphat").
     In compressible ``chtMultiRegionSimpleFoam``, ``alphat`` is dynamic
-    turbulent thermal diffusivity (``kg/(m*s)``, i.e. ``[1 -1 -1 0 0 0 0]``).
-    The v2312 wall-function type name is ``alphatJayatillekeWallFunction``
-    (the plain ``alphatWallFunction`` is rejected as an unknown patch type).
+    turbulent thermal diffusivity (``kg/(m*s)``, i.e. ``[1 -1 -1 0 0 0 0]``)
+    and must use ``compressible::alphatJayatillekeWallFunction`` (the
+    unqualified name resolves to the incompressible version, which aborts
+    looking up ``transportProperties``).
     """
     return foam_header("volScalarField", "alphat", "0") + """dimensions      [1 -1 -1 0 0 0 0];
 internalField   uniform 0;
@@ -653,13 +654,13 @@ boundaryField
     }
     top
     {
-        type            alphatJayatillekeWallFunction;
+        type            compressible::alphatJayatillekeWallFunction;
         Prt             0.85;
         value           uniform 0;
     }
     fluid_to_solid
     {
-        type            alphatJayatillekeWallFunction;
+        type            compressible::alphatJayatillekeWallFunction;
         Prt             0.85;
         value           uniform 0;
     }

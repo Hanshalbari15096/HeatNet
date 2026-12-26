@@ -31,7 +31,7 @@ def test_cfd_case_writes_region_properties(tmp_path):
     for field in ("k", "omega", "nut", "alphat"):
         assert (case / "0" / "fluid" / field).is_file()
     alphat_text = (case / "0" / "fluid" / "alphat").read_text()
-    assert "alphatJayatillekeWallFunction" in alphat_text
+    assert "compressible::alphatJayatillekeWallFunction" in alphat_text
     assert "dimensions      [1 -1 -1 0 0 0 0];" in alphat_text
 
 
