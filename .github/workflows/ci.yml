@@ -27,6 +27,12 @@ jobs:
           cache: pip
           cache-dependency-path: requirements.txt
 
+      # gmsh's native library links libGLU, absent from the runner image.
+      - name: Install system libraries for Gmsh
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libglu1-mesa
+
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
