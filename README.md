@@ -13,6 +13,7 @@
 
 [![Dataset](https://img.shields.io/badge/🤗_Dataset-HuggingFace-yellow.svg?style=for-the-badge)](https://huggingface.co/datasets/Hanshal15096/heatnet-cht-2d)
 [![Live Demo](https://img.shields.io/badge/🚀_Live_Demo-Vercel-black.svg?style=for-the-badge)](https://heatnet-zeta.vercel.app)
+[![Public Mirror](https://img.shields.io/badge/🌐_Public_Mirror-Pages-lightgrey.svg?style=for-the-badge)](https://hanshalbari15096.github.io/HeatNet/)
 
 ---
 
@@ -33,6 +34,7 @@
 - [🔬 Pipeline Deep Dive](#-pipeline-deep-dive)
 - [📈 Phase Gates](#-phase-gates)
 - [🤗 Dataset](#-dataset)
+- [🚀 Deployment](#-deployment)
 - [🛠️ Tech Stack](#️-tech-stack)
 - [📚 References](#-references)
 
@@ -444,12 +446,78 @@ print(ds)
 
 ---
 
+## 🚀 Deployment
+
+The interactive showcase lives in [`website/`](website/) — plain HTML/CSS/JS, no build step, no server.
+
+<div align="center">
+
+| | 🌐 Public Mirror | ▲️ Vercel |
+|:--|:--|:--|
+| **URL** | [hanshalbari15096.github.io/HeatNet](https://hanshalbari15096.github.io/HeatNet/) | [heatnet-zeta.vercel.app](https://heatnet-zeta.vercel.app) |
+| **Stack** | GitHub Actions → Pages | Vercel (GitHub integration) |
+| **Trigger** | push to `main` | push to `main` |
+| **Auth** | none — open to anyone | Vercel login (team protection) |
+
+</div>
+
+### ▲️ Vercel
+
+The Vercel project is linked directly to this repository, so **every push to `main` redeploys automatically** — no manual step.
+
+| Setting | Value |
+|:--|:--|
+| Project | `heatnet` (team `veda-vanguard`) |
+| Root directory | `website` |
+| Framework | Other (static) |
+| Build command | *(none)* |
+| Output directory | *(none — files served as-is)* |
+| Production branch | `main` |
+
+Manual redeploy from a clone:
+
+```bash
+npm i -g vercel
+vercel link --project heatnet            # first time only
+vercel --prod                             # deploy the current branch
+```
+
+<details>
+<summary>⚠️ <b>Making the Vercel URL public</b></summary>
+
+The team has **Deployment Protection** enabled, so `heatnet-zeta.vercel.app` asks visitors to
+sign in to Vercel. To publish it openly:
+
+- **Dashboard:** Team Settings → General → Deployment Protection → **Disable**, or
+  project `heatnet` → Settings → Deployment Protection → turn off *Vercel Authentication*.
+- **API:**
+
+  ```bash
+  curl -X PATCH "https://api.vercel.com/v9/projects/heatnet?teamId=$TEAM_ID" \
+    -H "Authorization: Bearer $VERCEL_TOKEN" \
+    -H "Content-Type: application/json" \
+    -d '{"ssoProtection": null}'
+  ```
+
+  Setting `ssoProtection` to `null` disables authentication for that project only, leaving the
+  rest of the team's projects protected.
+
+</details>
+
+### 🌐 GitHub Pages
+
+[`.github/workflows/pages.yml`](.github/workflows/pages.yml) publishes `website/` to GitHub Pages
+on every push to `main`. It is the always-open mirror of the same static files — useful for
+sharing a link that does not require a Vercel account.
+
+---
+
 ## 📚 References
 
 - **Spec:** [`spec/`](spec/) — Original build plan (8 phases, 6 gates)
 - **Config:** [`configs/default.yaml`](configs/default.yaml) — Single source of truth
 - **Dataset:** [Hugging Face — heatnet-cht-2d](https://huggingface.co/datasets/Hanshal15096/heatnet-cht-2d)
-- **Live Demo:** [heatnet-zeta.vercel.app](https://heatnet-zeta.vercel.app)
+- **Live Demo:** [heatnet-zeta.vercel.app](https://heatnet-zeta.vercel.app) · [Pages mirror](https://hanshalbari15096.github.io/HeatNet/)
 
 ---
 
@@ -462,5 +530,6 @@ print(ds)
 [![GitHub](https://img.shields.io/badge/GitHub-Repository-black.svg?style=for-the-badge&logo=github)](https://github.com/Hanshalbari15096/HeatNet)
 [![HuggingFace](https://img.shields.io/badge/🤗_Dataset-yellow.svg?style=for-the-badge)](https://huggingface.co/datasets/Hanshal15096/heatnet-cht-2d)
 [![Vercel](https://img.shields.io/badge/🚀_Live_Demo-black.svg?style=for-the-badge)](https://heatnet-zeta.vercel.app)
+[![Pages](https://img.shields.io/badge/🌐_Public_Mirror-lightgrey.svg?style=for-the-badge)](https://hanshalbari15096.github.io/HeatNet/)
 
 </div>
