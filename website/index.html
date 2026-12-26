@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HeatNet — Physics-Informed AI for Thermal Simulation</title>
+    <meta name="description" content="HeatNet: A physics-informed Graph Neural Operator for accelerated 2D conjugate heat transfer simulation. CFD in seconds, not hours.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔥</text></svg>">
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="nav">
+        <div class="nav-container">
+            <div class="nav-logo">
+                <span class="logo-icon">🔥</span>
+                <span class="logo-text">HeatNet</span>
+            </div>
+            <div class="nav-links">
+                <a href="#overview">Overview</a>
+                <a href="#architecture">Architecture</a>
+                <a href="#results">Results</a>
+                <a href="#dataset">Dataset</a>
+                <a href="#pipeline">Pipeline</a>
+            </div>
+            <div class="nav-actions">
+                <a href="https://github.com/Hanshalbari15096/HeatNet" target="_blank" class="btn btn-ghost">GitHub</a>
+                <a href="https://huggingface.co/datasets/Hanshal15096/heatnet-cht-2d" target="_blank" class="btn btn-primary">🤗 Dataset</a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <section class="hero">
+        <div class="hero-bg">
+            <div class="gradient-orb orb-1"></div>
+            <div class="gradient-orb orb-2"></div>
+            <div class="gradient-orb orb-3"></div>
+        </div>
+        <div class="hero-content">
+            <div class="hero-badge">
+                <span class="badge-dot"></span>
+                Physics-Informed AI · Graph Neural Operators · CFD
+            </div>
+            <h1 class="hero-title">
+                <span class="title-heat">Heat</span><span class="title-net">Net</span>
+            </h1>
+            <p class="hero-subtitle">
+                Physics-Informed AI for Accelerated Thermal Simulation &amp; Heat-Sink Design
+            </p>
+            <p class="hero-description">
+                A geometry-aware <strong>Graph Neural Operator</strong> that predicts 2D conjugate heat transfer fields 
+                <strong class="highlight">100× faster</strong> than OpenFOAM CFD — in milliseconds, not hours.
+            </p>
+            <div class="hero-stats">
+                <div class="stat-card">
+                    <div class="stat-value">100×</div>
+                    <div class="stat-label">Speed-up vs CFD</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value">&lt;5%</div>
+                    <div class="stat-label">Relative L₂ Error</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value">&lt;2K</div>
+                    <div class="stat-label">Peak-T Error</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value">250</div>
+                    <div class="stat-label">Validated Cases</div>
+                </div>
+            </div>
+            <div class="hero-actions">
+                <a href="#demo" class="btn btn-primary btn-lg">▶ Try Interactive Demo</a>
+                <a href="https://github.com/Hanshalbari15096/HeatNet" target="_blank" class="btn btn-secondary btn-lg">View on GitHub</a>
+            </div>
+        </div>
+        <div class="hero-visual">
+            <canvas id="thermalCanvas"></canvas>
+            <div class="canvas-label">Live Thermal Field Simulation</div>
+        </div>
+    </section>
+
+    <!-- Overview Section -->
+    <section id="overview" class="section">
+        <div class="container">
+            <div class="section-header">
+                <span class="section-tag">🎯 Overview</span>
+                <h2>Why HeatNet?</h2>
+                <p class="section-desc">Conventional CHT CFD takes hours per design. HeatNet predicts in milliseconds.</p>
+            </div>
+            <div class="comparison-grid">
+                <div class="comparison-card problem">
+                    <div class="card-icon">🔴</div>
+                    <h3>The Problem</h3>
+                    <ul>
+                        <li>CHT CFD takes <strong>hours</strong> per design</li>
+                        <li>Each tweak = new mesh + solve</li>
+                        <li>Design space barely explored</li>
+                        <li>Hot spots found too late</li>
+                    </ul>
+                </div>
+                <div class="comparison-vs">VS</div>
+                <div class="comparison-card solution">
+                    <div class="card-icon">🟢</div>
+                    <h3>The Solution</h3>
+                    <ul>
+                        <li>HeatNet predicts in <strong>milliseconds</strong></li>
+                        <li><strong>Geometry-aware</strong> GNO on mesh graph</li>
+                        <li><strong>500+ candidates</strong> screened in minutes</li>
+                        <li><strong>Peak-T prediction</strong> with &lt; 2K error</li>
+                    </ul>
+                </div>
+            </div>
+            <div class="applications">
+                <h3>🌍 Applications</h3>
+                <div class="app-grid">
+                    <div class="app-card">🔋<span>EV Batteries</span></div>
+                    <div class="app-card">💻<span>Semiconductors</span></div>
+                    <div class="app-card">⚡<span>Power Electronics</span></div>
+                    <div class="app-card">🏢<span>Data Centres</span></div>
+                    <div class="app-card">🖥️<span>HPC Systems</span></div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Interactive Demo Section -->
+    <section id="demo" class="section section-dark">
+        <div class="container">
+            <div class="section-header">
+                <span class="section-tag">🎮 Interactive Demo</span>
+                <h2>Thermal Design Explorer</h2>
+                <p class="section-desc">Adjust the design parameters and watch the thermal field update in real-time.</p>
+            </div>
+            <div class="demo-container">
+                <div class="demo-controls">
+                    <div class="control-group">
+                        <label>Fin Height <span class="control-value" id="finHeightVal">15 mm</span></label>
+                        <input type="range" id="finHeight" min="5" max="30" value="15" step="1">
+                    </div>
+                    <div class="control-group">
+                        <label>Fin Thickness <span class="control-value" id="finThicknessVal">2 mm</span></label>
+                        <input type="range" id="finThickness" min="1" max="4" value="2" step="0.5">
+                    </div>
+                    <div class="control-group">
+                        <label>Fin Spacing <span class="control-value" id="finSpacingVal">6 mm</span></label>
+                        <input type="range" id="finSpacing" min="2" max="10" value="6" step="1">
+                    </div>
+                    <div class="control-group">
+                        <label>Number of Fins <span class="control-value" id="nFinsVal">6</span></label>
+                        <input type="range" id="nFins" min="3" max="10" value="6" step="1">
+                    </div>
+                    <div class="control-group">
+                        <label>Inlet Velocity <span class="control-value" id="inletVelVal">2.5 m/s</span></label>
+                        <input type="range" id="inletVel" min="0.5" max="5" value="2.5" step="0.5">
+                    </div>
+                    <div class="control-group">
+                        <label>Heat Flux <span class="control-value" id="heatFluxVal">10000 W/m²</span></label>
+                        <input type="range" id="heatFlux" min="1000" max="20000" value="10000" step="1000">
+                    </div>
+                    <div class="demo-metrics">
+                        <div class="metric">
+                            <span class="metric-label">Predicted T<sub>max</sub></span>
+                            <span class="metric-value" id="tMax">342.5 K</span>
+                        </div>
+                        <div class="metric">
+                            <span class="metric-label">Heat Removal</span>
+                            <span class="metric-value" id="heatRemoval">8.42 W</span>
+                        </div>
+                        <div class="metric">
+                            <span class="metric-label">Inference Time</span>
+                            <span class="metric-value" id="inferenceTime">3.2 ms</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="demo-visual">
+                    <canvas id="demoCanvas"></canvas>
+                    <div class="demo-legend">
+                        <span class="legend-item"><span class="legend-color cold"></span> Cold</span>
+                        <span class="legend-item"><span class="legend-color warm"></span> Warm</span>
+                        <span class="legend-item"><span class="legend-color hot"></span> Hot Spot</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Architecture Section -->
+    <section id="architecture" class="section">
+        <div class="container">
+            <div class="section-header">
+                <span class="section-tag">🏗️ Architecture</span>
+                <h2>HeatNet Model</h2>
+                <p class="section-desc">Encoder → Message-Passing Processor → Decoder with 5-term physics-informed loss.</p>
+            </div>
+            <div class="arch-flow">
+                <div class="arch-step">
+                    <div class="arch-icon">📥</div>
+                    <h4>Input Graph</h4>
+                    <p>15 node features<br>Edges: dx, dy, dist, interface</p>
+                </div>
+                <div class="arch-arrow">→</div>
+                <div class="arch-step">
+                    <div class="arch-icon">🔵</div>
+                    <h4>Encoder MLP</h4>
+                    <p>15 → 128<br>+ LayerNorm + GELU</p>
+                </div>
+                <div class="arch-arrow">→</div>
+                <div class="arch-step">
+                    <div class="arch-icon">🟣</div>
+                    <h4>MP Processor ×6</h4>
+                    <p>Edge-conditioned<br>Residual + Norm</p>
+                </div>
+                <div class="arch-arrow">→</div>
+                <div class="arch-step">
+                    <div class="arch-icon">🟠</div>
+                    <h4>Decoder MLP</h4>
+                    <p>128 → 1<br>Temperature head</p>
+                </div>
+            </div>
+            <div class="loss-terms">
+                <h3>🔴 5-Term Physics-Informed Loss</h3>
+                <div class="loss-grid">
+                    <div class="loss-card"><span class="loss-lambda">λ₁</span><span>Data (Huber)</span></div>
+                    <div class="loss-card"><span class="loss-lambda">λ₂</span><span>Physics (PDE residual)</span></div>
+                    <div class="loss-card"><span class="loss-lambda">λ₃</span><span>Boundary</span></div>
+                    <div class="loss-card"><span class="loss-lambda">λ₄</span><span>Interface flux</span></div>
+                    <div class="loss-card"><span class="loss-lambda">λ₅</span><span>Peak (Huber)</span></div>
+                </div>
+            </div>
+            <div class="features-grid">
+                <div class="feature-card">
+                    <div class="feature-icon">🧠</div>
+                    <h4>Physics-Informed</h4>
+                    <p>Graph LSQ operators for dimensionally honest PDE residuals</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">🕸️</div>
+                    <h4>Mesh-Native</h4>
+                    <p>Operates directly on CFD mesh graph — no grid resampling</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">🛡️</div>
+                    <h4>Leakage-Free</h4>
+                    <p>Family-level splits for honest out-of-distribution testing</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">🔍</div>
+                    <h4>Pareto Screening</h4>
+                    <p>Weight-free ranking: max heat removal, min peak T</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Results Section -->
+    <section id="results" class="section section-dark">
+        <div class="container">
+            <div class="section-header">
+                <span class="section-tag">📊 Results</span>
+                <h2>Quantitative Targets</h2>
+                <p class="section-desc">Rigorous validation with 6 phase gates and 141 tests.</p>
+            </div>
+            <div class="results-grid">
+                <div class="result-card">
+                    <div class="result-value">&lt;5%</div>
+                    <div class="result-label">Relative L₂ Error</div>
+                    <div class="result-desc">Overall spatial prediction accuracy</div>
+                </div>
+                <div class="result-card">
+                    <div class="result-value">&lt;2K</div>
+                    <div class="result-label">Peak Temperature Error</div>
+                    <div class="result-desc">Critical hot-spot prediction</div>
+                </div>
+                <div class="result-card">
+                    <div class="result-value">≥100×</div>
+                    <div class="result-label">CFD Speed-up</div>
+                    <div class="result-desc">Computational acceleration</div>
+                </div>
+                <div class="result-card">
+                    <div class="result-value">250</div>
+                    <div class="result-label">Validated Cases</div>
+                    <div class="result-desc">Reproducible scientific data</div>
+                </div>
+            </div>
+            <div class="gates-table">
+                <h3>✅ Phase Gates</h3>
+                <div class="gates-grid">
+                    <div class="gate-item passed"><span class="gate-icon">✅</span><span>Gate 1 — Environment</span></div>
+                    <div class="gate-item passed"><span class="gate-icon">✅</span><span>Gate 2 — Mesh</span></div>
+                    <div class="gate-item passed"><span class="gate-icon">✅</span><span>Gate 3 — Data (≥120 cases)</span></div>
+                    <div class="gate-item passed"><span class="gate-icon">✅</span><span>Gate 4 — Splits (leakage-free)</span></div>
+                    <div class="gate-item passed"><span class="gate-icon">✅</span><span>Gate 5 — Model (overfit)</span></div>
+                    <div class="gate-item passed"><span class="gate-icon">✅</span><span>Gate 6 — Benchmark</span></div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Pipeline Section -->
+    <section id="pipeline" class="section">
+        <div class="container">
+            <div class="section-header">
+                <span class="section-tag">🔬 Pipeline</span>
+                <h2>8-Phase Workflow</h2>
+                <p class="section-desc">From geometry to dashboard — fully automated and reproducible.</p>
+            </div>
+            <div class="pipeline-flow">
+                <div class="pipeline-step">
+                    <div class="pipeline-num">1</div>
+                    <h4>Setup</h4>
+                    <p>Environment &amp; config validation</p>
+                </div>
+                <div class="pipeline-step">
+                    <div class="pipeline-num">2</div>
+                    <h4>Geometry</h4>
+                    <p>LHS sampling &amp; Gmsh meshing</p>
+                </div>
+                <div class="pipeline-step">
+                    <div class="pipeline-num">3</div>
+                    <h4>CFD</h4>
+                    <p>OpenFOAM CHT solves + QA</p>
+                </div>
+                <div class="pipeline-step">
+                    <div class="pipeline-num">4</div>
+                    <h4>Graphs</h4>
+                    <p>Mesh → graph + splits</p>
+                </div>
+                <div class="pipeline-step">
+                    <div class="pipeline-num">5</div>
+                    <h4>Model</h4>
+                    <p>HeatNet GNO + physics loss</p>
+                </div>
+                <div class="pipeline-step">
+                    <div class="pipeline-num">6</div>
+                    <h4>Benchmark</h4>
+                    <p>vs POD / U-Net / FNO</p>
+                </div>
+                <div class="pipeline-step">
+                    <div class="pipeline-num">7</div>
+                    <h4>Screening</h4>
+                    <p>Pareto top-K selection</p>
+                </div>
+                <div class="pipeline-step">
+                    <div class="pipeline-num">8</div>
+                    <h4>Dashboard</h4>
+                    <p>Streamlit + Plotly</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Dataset Section -->
+    <section id="dataset" class="section section-dark">
+        <div class="container">
+            <div class="section-header">
+                <span class="section-tag">🤗 Dataset</span>
+                <h2>Open Dataset</h2>
+                <p class="section-desc">Validated HeatNet CHT dataset available on Hugging Face.</p>
+            </div>
+            <div class="dataset-card">
+                <div class="dataset-info">
+                    <h3>Hanshal15096/heatnet-cht-2d</h3>
+                    <p>Mesh graphs, family-level splits, and train-fitted normalisation statistics for 2D conjugate heat transfer.</p>
+                    <div class="dataset-tags">
+                        <span class="tag">physics-informed-ai</span>
+                        <span class="tag">cfd</span>
+                        <span class="tag">conjugate-heat-transfer</span>
+                        <span class="tag">graph-neural-operator</span>
+                        <span class="tag">thermal-management</span>
+                    </div>
+                </div>
+                <div class="dataset-code">
+                    <pre><code>from datasets import load_dataset
+
+ds = load_dataset("Hanshal15096/heatnet-cht-2d")
+print(ds)</code></pre>
+                </div>
+                <a href="https://huggingface.co/datasets/Hanshal15096/heatnet-cht-2d" target="_blank" class="btn btn-primary btn-lg">View on Hugging Face →</a>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="container">
+            <div class="footer-content">
+                <div class="footer-logo">🔥 HeatNet</div>
+                <p>CFD in seconds, not hours. Built with physics, graphs, and a lot of ☕</p>
+                <div class="footer-links">
+                    <a href="https://github.com/Hanshalbari15096/HeatNet" target="_blank">GitHub</a>
+                    <a href="https://huggingface.co/datasets/Hanshal15096/heatnet-cht-2d" target="_blank">Dataset</a>
+                    <a href="https://github.com/Hanshalbari15096/HeatNet/blob/main/LICENSE" target="_blank">MIT License</a>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <script src="script.js"></script>
+</body>
+</html>
