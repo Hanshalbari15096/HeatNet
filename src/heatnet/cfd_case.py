@@ -766,8 +766,12 @@ def _set_patch_type_wall(text: str, name: str, boundary: Path) -> str:
             depth -= 1
             if depth == 0:
                 block = text[m.start():i + 1]
+                # Accept any current type word: gmshToFoam writes "patch",
+                # but splitMeshRegions writes the coupled patch as
+                # "mappedWall" (with sampleRegion/samplePatch entries that
+                # become inert once the type is wall).
                 new_block, n = re.subn(
-                    r"(\btype\s+)(patch|wall)(\s*;)", r"\g<1>wall\g<3>", block, count=1
+                    r"(\btype\s+)[\w:]+(\s*;)", r"\g<1>wall\g<2>", block, count=1
                 )
                 if n == 0:
                     raise RuntimeError(
