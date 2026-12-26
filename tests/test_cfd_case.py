@@ -53,3 +53,47 @@ def test_cfd_case_has_si_interface_and_flux(tmp_path):
     assert "compressible::turbulentTemperatureCoupledBaffleMixed" in fluid_t
     assert "outlet\n    {\n        type            zeroGradient;\n    }" in fluid_t
     assert "q               uniform 1000" in solid_t
+
+
+def test_ensure_fluid_wall_patch_types_rewrites_boundary(tmp_path):
+    """Wall-function patches must be type wall in polyMesh/boundary.
+
+    Regression: gmshToFoam emits type patch everywhere; v2312 wall-function
+    patch fields abort in checkType() unless the patch type is wall.
+    """
+    from heatnet.cfd_case import ensure_fluid_wall_patch_types
+
+    boundary = tmp_path / "constant" / "fluid" / "polyMesh" / "boundary"
+    boundary.parent.mkdir(parents=True)
+    boundary.write_text(
+        "5\n(\n"
+        "    frontAndBack\n    {\n        type empty;\n        faces (0);\n    }\n"
+        "    inlet\n    {\n        type patch;\n        faces (1);\n    }\n"
+        "    top\n    {\n        type patch;\n        faces (2);\n    }\n"
+        "    fluid_to_solid\n    {\n        type patch;\n        faces (3);\n    }\n"
+        "    outlet\n    {\n        type patch;\n        faces (4);\n    }\n"
+        ")\n"
+    )
+    changed = ensure_fluid_wall_patch_types(tmp_path)
+    assert changed == ["top", "fluid_to_solid"]
+    text = boundary.read_text()
+    assert text.count("type wall;") == 2
+    assert "type empty;" in text
+    assert text.count("type patch;") == 2  # inlet/outlet untouched
+    # idempotent
+    ensure_fluid_wall_patch_types(tmp_path)
+    assert boundary.read_text().count("type wall;") == 2
+
+
+def test_ensure_fluid_wall_patch_types_missing_patch_raises(tmp_path):
+    from heatnet.cfd_case import ensure_fluid_wall_patch_types
+
+    boundary = tmp_path / "constant" / "fluid" / "polyMesh" / "boundary"
+    boundary.parent.mkdir(parents=True)
+    boundary.write_text("1\n(\n    inlet\n    {\n        type patch;\n    }\n)\n")
+    try:
+        ensure_fluid_wall_patch_types(tmp_path)
+    except RuntimeError as exc:
+        assert "top" in str(exc)
+    else:
+        raise AssertionError("missing wall patch must raise")
