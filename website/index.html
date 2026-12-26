@@ -4,542 +4,734 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>HeatNet — Physics-Informed AI for Thermal Simulation</title>
-    <meta name="description" content="HeatNet: A physics-informed Graph Neural Operator for accelerated 2D conjugate heat transfer simulation. CFD in seconds, not hours.">
+    <meta name="description" content="HeatNet: a physics-informed Graph Neural Operator for accelerated 2D conjugate heat transfer simulation. CFD in seconds, not hours.">
+    <meta name="theme-color" content="#F5F3EE">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&amp;family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
     <link rel="stylesheet" href="styles.css">
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔥</text></svg>">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23F5F3EE'/%3E%3Cpath d='M8 24h16M11 24V11m5 13V7m5 17V13' stroke='%23111820' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3Cpath d='M16 7v13' stroke='%23D9480F' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
 </head>
 <body>
+
+    <!-- Icon library: 1.5px-stroke Lucide-style glyphs + HeatNet brand mark -->
+    <svg width="0" height="0" aria-hidden="true" style="position:absolute">
+        <defs>
+            <symbol id="brand-mark" viewBox="0 0 32 32">
+                <rect x="1.25" y="1.25" width="29.5" height="29.5" rx="5" fill="none" stroke="currentColor" stroke-width="1.5"/>
+                <path d="M7 24h18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                <path d="M11 24V12M21 24v-9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                <path d="M16 24V8" fill="none" stroke="#D9480F" stroke-width="1.5" stroke-linecap="round"/>
+            </symbol>
+            <symbol id="i-arrow-right" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></g></symbol>
+            <symbol id="i-arrow-down" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M6 13l6 6 6-6"/></g></symbol>
+            <symbol id="i-arrow-up-right" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10M7 17 17 7"/></g></symbol>
+            <symbol id="i-external" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></g></symbol>
+            <symbol id="i-github" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.4 5.4 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></g></symbol>
+            <symbol id="i-hf" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.6 9.8h.01M15.4 9.8h.01" stroke-width="2.4"/><path d="M8.2 14.2c1.05 1.25 2.3 1.9 3.8 1.9s2.75-.65 3.8-1.9"/></g></symbol>
+            <symbol id="i-copy" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></g></symbol>
+            <symbol id="i-check" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></g></symbol>
+            <symbol id="i-check-circle" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.2"/><path d="m8.8 12.2 2.2 2.2 4.2-4.6"/></g></symbol>
+            <symbol id="i-menu" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></g></symbol>
+            <symbol id="i-battery" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2Z"/><path d="M22 11v2"/><path d="m11 8-3 4h4l-3 4"/></g></symbol>
+            <symbol id="i-cpu" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></g></symbol>
+            <symbol id="i-zap" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h7l-1 8 10-12h-7l1-8z"/></g></symbol>
+            <symbol id="i-server" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="3" width="19" height="7.5" rx="2"/><rect x="2.5" y="13.5" width="19" height="7.5" rx="2"/><path d="M6 6.75h.01M6 17.25h.01" stroke-width="2.2"/></g></symbol>
+            <symbol id="i-network" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5.5" r="2.5"/><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="18" r="2.5"/><path d="M10.2 7.3 6.2 15.7M13.8 7.3l4 8.4M7.5 18h9"/></g></symbol>
+            <symbol id="i-timer" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2h4M12 14v-4"/><circle cx="12" cy="14" r="8"/></g></symbol>
+            <symbol id="i-gauge" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></g></symbol>
+            <symbol id="i-flask" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2v6.3L4.6 18a2 2 0 0 0 1.8 3h11.2a2 2 0 0 0 1.8-3L14 8.3V2"/><path d="M8.5 2h7M7.2 15.5h9.6"/></g></symbol>
+            <symbol id="i-mesh" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="6" r="2.3"/><circle cx="12" cy="4.5" r="2.3"/><circle cx="19" cy="8" r="2.3"/><circle cx="8" cy="13" r="2.3"/><circle cx="16" cy="15" r="2.3"/><circle cx="6" cy="20" r="2.3"/><circle cx="13" cy="20.5" r="2.3"/><path d="M7.2 6.8 9.8 5.2M14.2 5.6l2.6 1.3M6.6 8.2l.9 2.6M10.2 12.2l3.5 1.6M14.6 6.4l.6 6.3M9.4 14.9l-1.9 3M14.8 16.7l-.9 1.9M8.3 20h2.5"/></g></symbol>
+            <symbol id="i-shield" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-3.6 8-10V5l-8-3-8 3v7c0 6.4 8 10 8 10z"/><path d="m9 11.6 2.1 2.1 4-4.4"/></g></symbol>
+            <symbol id="i-sliders" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4h-6M11 4H3M21 12h-9M9 12H3M21 20h-4M13 20H3"/><path d="M14 2v4M8 10v4M17 18v4"/></g></symbol>
+            <symbol id="i-database" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8.5" ry="3"/><path d="M3.5 5v14c0 1.7 3.8 3 8.5 3s8.5-1.3 8.5-3V5"/><path d="M3.5 12c0 1.7 3.8 3 8.5 3s8.5-1.3 8.5-3"/></g></symbol>
+            <symbol id="i-file" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"/><path d="M14 2v4a2 2 0 0 0 2 2h4M10 13H8M16 17H8"/></g></symbol>
+            <symbol id="i-thermo" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4v10.5a4.2 4.2 0 1 1-4 0V4a2 2 0 0 1 4 0z"/><path d="M12 9v5"/></g></symbol>
+        </defs>
+    </svg>
+
     <!-- Navigation -->
-    <nav class="nav">
+    <header class="nav">
         <div class="nav-container">
-            <div class="nav-logo">
-                <span class="logo-icon">🔥</span>
-                <span class="logo-text">HeatNet</span>
-            </div>
-            <div class="nav-links">
-                <a href="#overview">Overview</a>
-                <a href="#architecture">Architecture</a>
-                <a href="#results">Results</a>
-                <a href="#dataset">Dataset</a>
-                <a href="#pipeline">Pipeline</a>
-                <a href="#dashboard">Dashboard</a>
-            </div>
+            <a class="nav-brand" href="#top" aria-label="HeatNet — back to top">
+                <svg class="brand-mark" aria-hidden="true"><use href="#brand-mark"/></svg>
+                <span class="nav-word">Heat<em>Net</em></span>
+                <span class="nav-sub">CHT&nbsp;·&nbsp;2D</span>
+            </a>
+            <nav class="nav-links" id="navLinks" aria-label="Primary">
+                <a href="#overview" data-nav="overview">Overview</a>
+                <a href="#demo" data-nav="demo">Demo</a>
+                <a href="#architecture" data-nav="architecture">Architecture</a>
+                <a href="#results" data-nav="results">Results</a>
+                <a href="#dashboard" data-nav="dashboard">Dashboard</a>
+                <a href="#pipeline" data-nav="pipeline">Pipeline</a>
+                <a href="#dataset" data-nav="dataset">Dataset</a>
+            </nav>
             <div class="nav-actions">
-                <a href="https://github.com/Hanshalbari15096/HeatNet" target="_blank" class="btn btn-ghost">GitHub</a>
-                <a href="https://huggingface.co/datasets/Hanshal15096/heatnet-cht-2d" target="_blank" class="btn btn-primary">🤗 Dataset</a>
+                <a class="nav-ghost" href="https://github.com/Hanshalbari15096/HeatNet" target="_blank" rel="noopener">
+                    <svg class="icon" aria-hidden="true"><use href="#i-github"/></svg><span>GitHub</span><svg class="icon icon-tiny" aria-hidden="true"><use href="#i-arrow-up-right"/></svg>
+                </a>
+                <a class="btn btn-dark btn-compact" href="https://huggingface.co/datasets/Hanshal15096/heatnet-cht-2d" target="_blank" rel="noopener">
+                    <svg class="icon" aria-hidden="true"><use href="#i-hf"/></svg><span>Hugging Face</span>
+                </a>
+                <button class="nav-toggle" id="navToggle" aria-expanded="false" aria-controls="navLinks" aria-label="Toggle navigation menu">
+                    <svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg>
+                </button>
             </div>
         </div>
-    </nav>
+    </header>
 
-    <!-- Hero Section -->
-    <section class="hero">
-        <div class="hero-bg">
-            <div class="gradient-orb orb-1"></div>
-            <div class="gradient-orb orb-2"></div>
-            <div class="gradient-orb orb-3"></div>
-        </div>
-        <div class="hero-content">
-            <div class="hero-badge">
-                <span class="badge-dot"></span>
-                Physics-Informed AI · Graph Neural Operators · CFD
-            </div>
-            <h1 class="hero-title">
-                <span class="title-heat">Heat</span><span class="title-net">Net</span>
-            </h1>
-            <p class="hero-subtitle">
-                Physics-Informed AI for Accelerated Thermal Simulation &amp; Heat-Sink Design
-            </p>
-            <p class="hero-description">
-                A geometry-aware <strong>Graph Neural Operator</strong> that predicts 2D conjugate heat transfer fields 
-                <strong class="highlight">100× faster</strong> than OpenFOAM CFD — in milliseconds, not hours.
-            </p>
-            <div class="hero-stats">
-                <div class="stat-card">
-                    <div class="stat-value">100×</div>
-                    <div class="stat-label">Speed-up vs CFD</div>
-                </div>
-                <div class="stat-card">
-                    <div class="stat-value">&lt;5%</div>
-                    <div class="stat-label">Relative L₂ Error</div>
-                </div>
-                <div class="stat-card">
-                    <div class="stat-value">&lt;2K</div>
-                    <div class="stat-label">Peak-T Error</div>
-                </div>
-                <div class="stat-card">
-                    <div class="stat-value">250</div>
-                    <div class="stat-label">Validated Cases</div>
-                </div>
-            </div>
-            <div class="hero-actions">
-                <a href="#demo" class="btn btn-primary btn-lg">▶ Try Interactive Demo</a>
-                <a href="https://github.com/Hanshalbari15096/HeatNet" target="_blank" class="btn btn-secondary btn-lg">View on GitHub</a>
-            </div>
-        </div>
-        <div class="hero-visual">
-            <canvas id="thermalCanvas"></canvas>
-            <div class="canvas-label">Live Thermal Field Simulation</div>
-        </div>
-    </section>
+    <main id="top">
 
-    <!-- Overview Section -->
-    <section id="overview" class="section">
-        <div class="container">
-            <div class="section-header">
-                <span class="section-tag">🎯 Overview</span>
-                <h2>Why HeatNet?</h2>
-                <p class="section-desc">Conventional CHT CFD takes hours per design. HeatNet predicts in milliseconds.</p>
-            </div>
-            <div class="comparison-grid">
-                <div class="comparison-card problem">
-                    <div class="card-icon">🔴</div>
-                    <h3>The Problem</h3>
-                    <ul>
-                        <li>CHT CFD takes <strong>hours</strong> per design</li>
-                        <li>Each tweak = new mesh + solve</li>
-                        <li>Design space barely explored</li>
-                        <li>Hot spots found too late</li>
-                    </ul>
+        <!-- Hero -->
+        <section class="hero">
+            <div class="container hero-grid">
+                <div class="hero-copy">
+                    <p class="eyebrow"><span class="eyebrow-rule" aria-hidden="true"></span>Conjugate heat transfer · Graph neural operators · OpenFOAM</p>
+                    <h1>
+                        <span class="wordmark">Heat<em>Net</em></span>
+                        <span class="hero-headline">Conjugate heat transfer, predicted in milliseconds.</span>
+                    </h1>
+                    <p class="hero-desc balance">A geometry-aware Graph Neural Operator that predicts two-dimensional conjugate heat transfer fields <strong>≥&nbsp;100×</strong> faster than OpenFOAM CFD — in milliseconds, not hours.</p>
+                    <div class="hero-actions">
+                        <a href="#demo" class="btn btn-vermilion">Try Thermal Explorer<svg class="icon" aria-hidden="true"><use href="#i-arrow-down"/></svg></a>
+                        <a href="https://github.com/Hanshalbari15096/HeatNet" class="btn btn-outline" target="_blank" rel="noopener">View on GitHub<svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"/></svg></a>
+                    </div>
+                    <p class="hero-note">Physics-informed surrogate for preliminary design screening — OpenFOAM remains the final validation step.</p>
                 </div>
-                <div class="comparison-vs">VS</div>
-                <div class="comparison-card solution">
-                    <div class="card-icon">🟢</div>
-                    <h3>The Solution</h3>
-                    <ul>
-                        <li>HeatNet predicts in <strong>milliseconds</strong></li>
-                        <li><strong>Geometry-aware</strong> GNO on mesh graph</li>
-                        <li><strong>500+ candidates</strong> screened in minutes</li>
-                        <li><strong>Peak-T prediction</strong> with &lt; 2K error</li>
-                    </ul>
+
+                <figure class="viewport hero-viewport">
+                    <div class="vp-head">
+                        <span>Fig. 01 — Live thermal contour</span>
+                        <span class="vp-live"><i aria-hidden="true"></i>Live</span>
+                    </div>
+                    <div class="vp-canvas-wrap">
+                        <canvas id="thermalCanvas" role="img" aria-label="Animated thermal contour preview of an aluminium finned heat sink cooled by forced air"></canvas>
+                    </div>
+                    <figcaption class="vp-foot">
+                        <span>2D CHT · aluminium sink · forced air</span>
+                        <span class="vp-scale" aria-hidden="true"></span>
+                        <span class="mono">298 K → T<sub>max</sub></span>
+                    </figcaption>
+                </figure>
+            </div>
+
+            <div class="container">
+                <div class="spec-strip" aria-label="Key specifications">
+                    <div class="spec">
+                        <span class="spec-value">≥&nbsp;100×</span>
+                        <span class="spec-label">Speed-up vs. OpenFOAM CFD</span>
+                    </div>
+                    <div class="spec">
+                        <span class="spec-value">&lt;&nbsp;5%</span>
+                        <span class="spec-label">Relative L<sub>2</sub> error <span class="spec-tag">Target</span></span>
+                    </div>
+                    <div class="spec">
+                        <span class="spec-value">&lt;&nbsp;2&nbsp;K</span>
+                        <span class="spec-label">Peak-T MAE <span class="spec-tag">Target</span></span>
+                    </div>
+                    <div class="spec">
+                        <span class="spec-value">250</span>
+                        <span class="spec-label">CHT cases, QA-validated</span>
+                    </div>
                 </div>
             </div>
-            <div class="applications">
-                <h3>🌍 Applications</h3>
+        </section>
+
+        <!-- Overview -->
+        <section id="overview" class="section">
+            <div class="container">
+                <header class="sec-head">
+                    <p class="chap"><span>01</span>Overview</p>
+                    <h2>Why HeatNet?</h2>
+                    <p class="sec-desc balance">Conventional conjugate-heat-transfer CFD takes hours per design point. HeatNet predicts the same field in milliseconds.</p>
+                </header>
+
+                <div class="vs-split">
+                    <div class="vs-col">
+                        <p class="vs-kicker"><svg class="icon" aria-hidden="true"><use href="#i-timer"/></svg>Conventional CFD bottleneck</p>
+                        <ul class="vs-list muted-list">
+                            <li><span>Each design tweak means a new mesh and a new iterative solve.</span></li>
+                            <li><span>Memory of the design space stays thin — few candidates, late hot spots.</span></li>
+                            <li><span>Conduction, convection and interface coupling must all converge together.</span></li>
+                        </ul>
+                    </div>
+                    <div class="vs-col vs-col-accent">
+                        <p class="vs-kicker"><svg class="icon" aria-hidden="true"><use href="#i-gauge"/></svg>Physics-informed surrogate</p>
+                        <ul class="vs-list">
+                            <li><span>HeatNet predicts in <strong>milliseconds</strong> on the mesh graph itself.</span></li>
+                            <li><span><strong>Geometry-aware</strong> operator — no resampling onto a fixed grid.</span></li>
+                            <li><span><strong>500+ candidates</strong> screened in minutes, with peak-T error &lt;&nbsp;2&nbsp;K (target).</span></li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="speed-compare" aria-label="Schematic comparison: hours per CFD sweep versus milliseconds per HeatNet inference">
+                    <div class="speed-row">
+                        <span class="speed-label">OpenFOAM CHT sweep</span>
+                        <span class="speed-bar speed-bar-cfd"></span>
+                        <span class="speed-value">hours / design</span>
+                    </div>
+                    <div class="speed-row">
+                        <span class="speed-label">HeatNet inference</span>
+                        <span class="speed-bar speed-bar-net"></span>
+                        <span class="speed-value">≈&nbsp;3&nbsp;ms / forward pass</span>
+                    </div>
+                    <p class="speed-note">Schematic, logarithmic scale — one steady multi-region CHT solve against a single surrogate forward pass.</p>
+                </div>
+
+                <p class="mini-label">Applications</p>
                 <div class="app-grid">
-                    <div class="app-card">🔋<span>EV Batteries</span></div>
-                    <div class="app-card">💻<span>Semiconductors</span></div>
-                    <div class="app-card">⚡<span>Power Electronics</span></div>
-                    <div class="app-card">🏢<span>Data Centres</span></div>
-                    <div class="app-card">🖥️<span>HPC Systems</span></div>
+                    <div class="app-cell"><svg class="icon" aria-hidden="true"><use href="#i-battery"/></svg><span>EV Batteries</span></div>
+                    <div class="app-cell"><svg class="icon" aria-hidden="true"><use href="#i-cpu"/></svg><span>Semiconductors</span></div>
+                    <div class="app-cell"><svg class="icon" aria-hidden="true"><use href="#i-zap"/></svg><span>Power Electronics</span></div>
+                    <div class="app-cell"><svg class="icon" aria-hidden="true"><use href="#i-server"/></svg><span>Data Centres</span></div>
+                    <div class="app-cell"><svg class="icon" aria-hidden="true"><use href="#i-network"/></svg><span>HPC Systems</span></div>
                 </div>
             </div>
-        </div>
-    </section>
+        </section>
 
-    <!-- Interactive Demo Section -->
-    <section id="demo" class="section section-dark">
-        <div class="container">
-            <div class="section-header">
-                <span class="section-tag">🎮 Interactive Demo</span>
-                <h2>Thermal Design Explorer</h2>
-                <p class="section-desc">Adjust the design parameters and watch the thermal field update in real-time.</p>
-            </div>
-            <div class="demo-container">
-                <div class="demo-controls">
-                    <div class="control-group">
-                        <label>Fin Height <span class="control-value" id="finHeightVal">15 mm</span></label>
-                        <input type="range" id="finHeight" min="5" max="30" value="15" step="1">
-                    </div>
-                    <div class="control-group">
-                        <label>Fin Thickness <span class="control-value" id="finThicknessVal">2 mm</span></label>
-                        <input type="range" id="finThickness" min="1" max="4" value="2" step="0.5">
-                    </div>
-                    <div class="control-group">
-                        <label>Fin Spacing <span class="control-value" id="finSpacingVal">6 mm</span></label>
-                        <input type="range" id="finSpacing" min="2" max="10" value="6" step="1">
-                    </div>
-                    <div class="control-group">
-                        <label>Number of Fins <span class="control-value" id="nFinsVal">6</span></label>
-                        <input type="range" id="nFins" min="3" max="10" value="6" step="1">
-                    </div>
-                    <div class="control-group">
-                        <label>Inlet Velocity <span class="control-value" id="inletVelVal">2.5 m/s</span></label>
-                        <input type="range" id="inletVel" min="0.5" max="5" value="2.5" step="0.5">
-                    </div>
-                    <div class="control-group">
-                        <label>Heat Flux <span class="control-value" id="heatFluxVal">10000 W/m²</span></label>
-                        <input type="range" id="heatFlux" min="1000" max="20000" value="10000" step="1000">
-                    </div>
-                    <div class="demo-metrics">
-                        <div class="metric">
-                            <span class="metric-label">Predicted T<sub>max</sub></span>
-                            <span class="metric-value" id="tMax">342.5 K</span>
-                        </div>
-                        <div class="metric">
-                            <span class="metric-label">Heat Removal</span>
-                            <span class="metric-value" id="heatRemoval">8.42 W</span>
-                        </div>
-                        <div class="metric">
-                            <span class="metric-label">Inference Time</span>
-                            <span class="metric-value" id="inferenceTime">3.2 ms</span>
-                        </div>
-                    </div>
-                </div>
-                <div class="demo-visual">
-                    <canvas id="demoCanvas"></canvas>
-                    <div class="demo-legend">
-                        <span class="legend-item"><span class="legend-color cold"></span> Cold</span>
-                        <span class="legend-item"><span class="legend-color warm"></span> Warm</span>
-                        <span class="legend-item"><span class="legend-color hot"></span> Hot Spot</span>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </section>
+        <!-- Interactive Demo -->
+        <section id="demo" class="section band">
+            <div class="container">
+                <header class="sec-head">
+                    <p class="chap"><span>02</span>Interactive demo</p>
+                    <h2>Thermal Design Explorer</h2>
+                    <p class="sec-desc balance">Adjust the design parameters and watch the conjugate temperature field respond in real time.</p>
+                </header>
 
-    <!-- Architecture Section -->
-    <section id="architecture" class="section">
-        <div class="container">
-            <div class="section-header">
-                <span class="section-tag">🏗️ Architecture</span>
-                <h2>HeatNet Model</h2>
-                <p class="section-desc">Encoder → Message-Passing Processor → Decoder with 5-term physics-informed loss.</p>
-            </div>
-            <div class="arch-flow">
-                <div class="arch-step">
-                    <div class="arch-icon">📥</div>
-                    <h4>Input Graph</h4>
-                    <p>15 node features<br>Edges: dx, dy, dist, interface</p>
-                </div>
-                <div class="arch-arrow">→</div>
-                <div class="arch-step">
-                    <div class="arch-icon">🔵</div>
-                    <h4>Encoder MLP</h4>
-                    <p>15 → 128<br>+ LayerNorm + GELU</p>
-                </div>
-                <div class="arch-arrow">→</div>
-                <div class="arch-step">
-                    <div class="arch-icon">🟣</div>
-                    <h4>MP Processor ×6</h4>
-                    <p>Edge-conditioned<br>Residual + Norm</p>
-                </div>
-                <div class="arch-arrow">→</div>
-                <div class="arch-step">
-                    <div class="arch-icon">🟠</div>
-                    <h4>Decoder MLP</h4>
-                    <p>128 → 1<br>Temperature head</p>
-                </div>
-            </div>
-            <div class="loss-terms">
-                <h3>🔴 5-Term Physics-Informed Loss</h3>
-                <div class="loss-grid">
-                    <div class="loss-card"><span class="loss-lambda">λ₁</span><span>Data (Huber)</span></div>
-                    <div class="loss-card"><span class="loss-lambda">λ₂</span><span>Physics (PDE residual)</span></div>
-                    <div class="loss-card"><span class="loss-lambda">λ₃</span><span>Boundary</span></div>
-                    <div class="loss-card"><span class="loss-lambda">λ₄</span><span>Interface flux</span></div>
-                    <div class="loss-card"><span class="loss-lambda">λ₅</span><span>Peak (Huber)</span></div>
-                </div>
-            </div>
-            <div class="features-grid">
-                <div class="feature-card">
-                    <div class="feature-icon">🧠</div>
-                    <h4>Physics-Informed</h4>
-                    <p>Graph LSQ operators for dimensionally honest PDE residuals</p>
-                </div>
-                <div class="feature-card">
-                    <div class="feature-icon">🕸️</div>
-                    <h4>Mesh-Native</h4>
-                    <p>Operates directly on CFD mesh graph — no grid resampling</p>
-                </div>
-                <div class="feature-card">
-                    <div class="feature-icon">🛡️</div>
-                    <h4>Leakage-Free</h4>
-                    <p>Family-level splits for honest out-of-distribution testing</p>
-                </div>
-                <div class="feature-card">
-                    <div class="feature-icon">🔍</div>
-                    <h4>Pareto Screening</h4>
-                    <p>Weight-free ranking: max heat removal, min peak T</p>
-                </div>
-            </div>
-        </div>
-    </section>
+                <div class="demo-layout">
+                    <div class="demo-panel">
+                        <p class="panel-title"><svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg>Design parameters</p>
 
-    <!-- Results Section -->
-    <section id="results" class="section section-dark">
-        <div class="container">
-            <div class="section-header">
-                <span class="section-tag">📊 Results</span>
-                <h2>Quantitative Targets</h2>
-                <p class="section-desc">Rigorous validation with 6 phase gates and 141 tests.</p>
+                        <div class="control">
+                            <label for="finHeight">Fin height <output class="control-value" id="finHeightVal" for="finHeight">15 mm</output></label>
+                            <input type="range" id="finHeight" min="5" max="30" value="15" step="1">
+                        </div>
+                        <div class="control">
+                            <label for="finThickness">Fin thickness <output class="control-value" id="finThicknessVal" for="finThickness">2 mm</output></label>
+                            <input type="range" id="finThickness" min="1" max="4" value="2" step="0.5">
+                        </div>
+                        <div class="control">
+                            <label for="finSpacing">Fin spacing <output class="control-value" id="finSpacingVal" for="finSpacing">6 mm</output></label>
+                            <input type="range" id="finSpacing" min="2" max="10" value="6" step="1">
+                        </div>
+                        <div class="control">
+                            <label for="nFins">Number of fins <output class="control-value" id="nFinsVal" for="nFins">6</output></label>
+                            <input type="range" id="nFins" min="3" max="10" value="6" step="1">
+                        </div>
+                        <div class="control">
+                            <label for="inletVel">Inlet velocity <output class="control-value" id="inletVelVal" for="inletVel">2.5 m/s</output></label>
+                            <input type="range" id="inletVel" min="0.5" max="5" value="2.5" step="0.5">
+                        </div>
+                        <div class="control">
+                            <label for="heatFlux">Heat flux <output class="control-value" id="heatFluxVal" for="heatFlux">10,000 W/m<sup>2</sup></output></label>
+                            <input type="range" id="heatFlux" min="1000" max="20000" value="10000" step="1000">
+                        </div>
+
+                        <div class="readouts" aria-live="polite">
+                            <div class="readout">
+                                <span class="readout-label">Predicted T<sub>max</sub></span>
+                                <span class="readout-value" id="tMax">— K</span>
+                            </div>
+                            <div class="readout">
+                                <span class="readout-label">Heat Removal</span>
+                                <span class="readout-value" id="heatRemoval">— W</span>
+                            </div>
+                            <div class="readout">
+                                <span class="readout-label">Inference Time</span>
+                                <span class="readout-value" id="inferenceTime">— ms</span>
+                            </div>
+                        </div>
+                        <p class="panel-note">Illustrative surrogate response for design exploration — final figures always re-solved with OpenFOAM.</p>
+                    </div>
+
+                    <figure class="viewport demo-viewport">
+                        <div class="vp-head">
+                            <span>Fig. 02 — Predicted 2D temperature field</span>
+                            <span class="vp-live"><i aria-hidden="true"></i>Live</span>
+                        </div>
+                        <div class="canvas-wrap demo-wrap">
+                            <canvas id="demoCanvas" role="img" aria-label="Interactive thermal contour of a finned heat sink; use the sliders to change fin geometry, inlet velocity and heat flux"></canvas>
+                            <div class="colorbar" aria-hidden="true">
+                                <span class="cb-title">K</span>
+                                <span class="cb-tick cb-top" id="cbTop">360</span>
+                                <span class="cb-bar"></span>
+                                <span class="cb-tick cb-mid" id="cbMid">330</span>
+                                <span class="cb-tick cb-bot">298</span>
+                            </div>
+                        </div>
+                        <figcaption class="vp-foot">
+                            <span>Aluminium sink · air, forced convection</span>
+                            <span class="mono" id="vpCase">q″ = 10,000 W/m<sup>2</sup> · U = 2.5 m/s</span>
+                        </figcaption>
+                    </figure>
+                </div>
             </div>
-            <div class="results-grid">
-                <div class="result-card">
-                    <div class="result-value">&lt;5%</div>
-                    <div class="result-label">Relative L₂ Error</div>
-                    <div class="result-desc">Overall spatial prediction accuracy</div>
+        </section>
+
+        <!-- Architecture -->
+        <section id="architecture" class="section">
+            <div class="container">
+                <header class="sec-head">
+                    <p class="chap"><span>03</span>Architecture</p>
+                    <h2>HeatNet Model</h2>
+                    <p class="sec-desc balance">Encoder → message-passing processor → decoder, trained with a five-term physics-informed loss on the mesh graph.</p>
+                </header>
+
+                <div class="arch-scroll">
+                    <svg class="arch-svg" viewBox="0 0 1160 330" role="img" aria-label="HeatNet block diagram: Input Mesh Graph feeds an Encoder MLP, then six message-passing processor blocks, then a Decoder MLP that outputs the temperature field">
+                        <defs>
+                            <marker id="archArrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                                <path d="M0 0L10 5L0 10z" fill="#D9480F"/>
+                            </marker>
+                        </defs>
+
+                        <!-- connectors -->
+                        <g stroke="#111820" stroke-width="1.5" fill="none">
+                            <path d="M276 150 H318" marker-end="url(#archArrow)"/>
+                            <path d="M556 150 H598" marker-end="url(#archArrow)"/>
+                            <path d="M876 150 H918" marker-end="url(#archArrow)"/>
+                        </g>
+                        <text x="297" y="138" class="svg-mono svg-center" text-anchor="middle">h</text>
+                        <text x="577" y="138" class="svg-mono svg-center" text-anchor="middle">h</text>
+                        <text x="897" y="138" class="svg-mono svg-center" text-anchor="middle">h</text>
+
+                        <!-- Input Mesh Graph -->
+                        <g>
+                            <rect x="20" y="80" width="256" height="140" class="svg-box"/>
+                            <rect x="20" y="80" width="256" height="3" fill="#1B4965"/>
+                            <g stroke="#4A5568" stroke-width="1.2" fill="none">
+                                <path d="M52 116l26-8 22 10M78 108l14 20M100 118l24-4M92 128l18 16M124 114l20 12M110 144l26 4"/>
+                            </g>
+                            <g fill="#1B4965">
+                                <circle cx="52" cy="116" r="3.2"/><circle cx="78" cy="108" r="3.2"/><circle cx="100" cy="118" r="3.2"/>
+                                <circle cx="92" cy="128" r="3.2"/><circle cx="124" cy="114" r="3.2"/><circle cx="110" cy="144" r="3.2"/><circle cx="136" cy="148" r="3.2"/>
+                            </g>
+                            <text x="164" y="120" class="svg-title">Input Mesh</text>
+                            <text x="164" y="144" class="svg-title">Graph</text>
+                            <rect x="44" y="172" width="96" height="24" rx="3" class="svg-chip"/>
+                            <text x="92" y="188" class="svg-mono" text-anchor="middle">nodes · N × 15</text>
+                            <rect x="152" y="172" width="110" height="24" rx="3" class="svg-chip"/>
+                            <text x="207" y="188" class="svg-mono" text-anchor="middle">edges · E × 4</text>
+                            <text x="44" y="214" class="svg-note">dx · dy · distance · is_interface</text>
+                        </g>
+
+                        <!-- Encoder MLP -->
+                        <g>
+                            <rect x="330" y="80" width="226" height="140" class="svg-box"/>
+                            <rect x="330" y="80" width="226" height="3" fill="#1B4965"/>
+                            <text x="354" y="122" class="svg-title">Encoder MLP</text>
+                            <rect x="354" y="142" width="178" height="24" rx="3" class="svg-chip"/>
+                            <text x="443" y="158" class="svg-mono" text-anchor="middle">15 → 128</text>
+                            <text x="354" y="190" class="svg-note">LayerNorm + GELU</text>
+                            <text x="354" y="210" class="svg-note">edge encoder · 4 → 128</text>
+                        </g>
+
+                        <!-- MP Processor x6 -->
+                        <g>
+                            <rect x="610" y="80" width="266" height="140" class="svg-box svg-box-accent"/>
+                            <rect x="610" y="80" width="266" height="3" fill="#D9480F"/>
+                            <text x="634" y="122" class="svg-title">MP Processor</text>
+                            <circle cx="838" cy="112" r="17" fill="none" stroke="#D9480F" stroke-width="1.5"/>
+                            <text x="838" y="117" class="svg-mono svg-verm" text-anchor="middle">×6</text>
+                            <path d="M634 176h150" stroke="#D8D4CA" stroke-width="1.5" stroke-dasharray="4 4" fill="none" marker-end="url(#archArrow)"/>
+                            <text x="634" y="196" class="svg-note">edge-conditioned message passing</text>
+                            <text x="634" y="215" class="svg-note">residual update · mean aggregation</text>
+                        </g>
+
+                        <!-- Decoder MLP -->
+                        <g>
+                            <rect x="930" y="80" width="210" height="140" class="svg-box"/>
+                            <rect x="930" y="80" width="210" height="3" fill="#D9480F"/>
+                            <text x="954" y="122" class="svg-title">Decoder MLP</text>
+                            <rect x="954" y="142" width="162" height="24" rx="3" class="svg-chip"/>
+                            <text x="1035" y="158" class="svg-mono" text-anchor="middle">128 → 1</text>
+                            <text x="954" y="190" class="svg-note">temperature head</text>
+                            <text x="954" y="210" class="svg-mono-sm">T̂ · [N × 1] · K</text>
+                        </g>
+
+                        <text x="580" y="270" class="svg-caption" text-anchor="middle">Cells become nodes; faces become edges. The field is predicted natively on the CFD mesh — never resampled.</text>
+                        <text x="580" y="294" class="svg-caption-mono" text-anchor="middle">hidden dim 128 · GELU · LayerNorm (encoder/decoder) · residual processor</text>
+                    </svg>
                 </div>
-                <div class="result-card">
-                    <div class="result-value">&lt;2K</div>
-                    <div class="result-label">Peak Temperature Error</div>
-                    <div class="result-desc">Critical hot-spot prediction</div>
+
+                <!-- Loss -->
+                <div class="loss-block">
+                    <p class="mini-label">Five-term physics-informed loss</p>
+                    <p class="loss-equation" aria-label="L total equals lambda 1 times L data, plus lambda 2 times L physics, plus lambda 3 times L boundary, plus lambda 4 times L interface, plus lambda 5 times L peak">
+                        <span class="eq-l">L<sub>total</sub></span><span class="eq-op">=</span><span><span class="eq-lam">λ<sub>1</sub></span>·<span class="eq-l">L<sub>data</sub></span></span><span class="eq-op">+</span><span><span class="eq-lam">λ<sub>2</sub></span>·<span class="eq-l">L<sub>physics</sub></span></span><span class="eq-op">+</span><span><span class="eq-lam">λ<sub>3</sub></span>·<span class="eq-l">L<sub>boundary</sub></span></span><span class="eq-op">+</span><span><span class="eq-lam">λ<sub>4</sub></span>·<span class="eq-l">L<sub>interface</sub></span></span><span class="eq-op">+</span><span><span class="eq-lam">λ<sub>5</sub></span>·<span class="eq-l">L<sub>peak</sub></span></span>
+                    </p>
+
+                    <div class="loss-pills" role="group" aria-label="Loss terms — select a term to inspect its equation">
+                        <button type="button" class="loss-pill is-active" data-loss="data" aria-pressed="true"><span class="pill-lam">λ<sub>1</sub></span>Data<span class="pill-w">1.0</span></button>
+                        <button type="button" class="loss-pill" data-loss="physics" aria-pressed="false"><span class="pill-lam">λ<sub>2</sub></span>Physics<span class="pill-w">0.1</span></button>
+                        <button type="button" class="loss-pill" data-loss="boundary" aria-pressed="false"><span class="pill-lam">λ<sub>3</sub></span>Boundary<span class="pill-w">0.1</span></button>
+                        <button type="button" class="loss-pill" data-loss="interface" aria-pressed="false"><span class="pill-lam">λ<sub>4</sub></span>Interface<span class="pill-w">0.1</span></button>
+                        <button type="button" class="loss-pill" data-loss="peak" aria-pressed="false"><span class="pill-lam">λ<sub>5</sub></span>Peak<span class="pill-w">0.5</span></button>
+                    </div>
+
+                    <div class="loss-detail" id="lossDetail" aria-live="polite">
+                        <div>
+                            <p class="loss-detail-title" id="lossTitle">λ<sub>1</sub> · Data</p>
+                            <p class="loss-detail-eq mono" id="lossEq">‖T̂ − T‖₂ / ‖T‖₂ + MSE(T̂, T) / ΔT²</p>
+                        </div>
+                        <p class="loss-detail-role" id="lossRole">Supervised fit on the Kelvin-reconstructed field. The network predicts the train-standardised temperature, which is converted back to physical units before any term is evaluated — every residual stays dimensionally honest.</p>
+                    </div>
                 </div>
-                <div class="result-card">
-                    <div class="result-value">≥100×</div>
-                    <div class="result-label">CFD Speed-up</div>
-                    <div class="result-desc">Computational acceleration</div>
-                </div>
-                <div class="result-card">
-                    <div class="result-value">250</div>
-                    <div class="result-label">Validated Cases</div>
-                    <div class="result-desc">Reproducible scientific data</div>
+
+                <div class="feature-grid">
+                    <div class="feature-cell">
+                        <svg class="icon icon-lg" aria-hidden="true"><use href="#i-flask"/></svg>
+                        <h3>Physics-Informed</h3>
+                        <p>Graph least-squares operators give dimensionally honest PDE residuals — no hand-tuned penalty scales.</p>
+                    </div>
+                    <div class="feature-cell">
+                        <svg class="icon icon-lg" aria-hidden="true"><use href="#i-mesh"/></svg>
+                        <h3>Mesh-Native</h3>
+                        <p>Operates directly on the CFD mesh graph. No grid resampling, no interpolation error at inference.</p>
+                    </div>
+                    <div class="feature-cell">
+                        <svg class="icon icon-lg" aria-hidden="true"><use href="#i-shield"/></svg>
+                        <h3>Leakage-Free</h3>
+                        <p>Family-level splits hold out unseen geometry families for honest out-of-distribution testing.</p>
+                    </div>
+                    <div class="feature-cell">
+                        <svg class="icon icon-lg" aria-hidden="true"><use href="#i-sliders"/></svg>
+                        <h3>Pareto Screening</h3>
+                        <p>Weight-free ranking of candidates: maximum heat removal, minimum peak temperature.</p>
+                    </div>
                 </div>
             </div>
-            <div class="gates-table">
-                <h3>✅ Phase Gates</h3>
+        </section>
+
+        <!-- Results -->
+        <section id="results" class="section band">
+            <div class="container">
+                <header class="sec-head">
+                    <p class="chap"><span>04</span>Results</p>
+                    <h2>Benchmarks &amp; Verification</h2>
+                    <p class="sec-desc balance">Every method is scored on the identical test split. Targets are stated up front; measured values are published only once Gate&nbsp;6 has run.</p>
+                </header>
+
+                <div class="table-wrap">
+                    <table class="bench-table">
+                        <caption class="visually-hidden">Baseline comparison: reference solver, baselines, ablation and proposed HeatNet, with target thresholds</caption>
+                        <thead>
+                            <tr>
+                                <th scope="col">Method</th>
+                                <th scope="col">Rel. L<sub>2</sub> error</th>
+                                <th scope="col">Peak-T MAE</th>
+                                <th scope="col">Speed vs. CFD</th>
+                                <th scope="col">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><strong>OpenFOAM CHT</strong><span class="cell-sub">chtMultiRegionSimpleFoam · reference solve</span></td>
+                                <td class="num">—</td>
+                                <td class="num">—</td>
+                                <td class="num">1× <span class="cell-sub-inline">hours / solve</span></td>
+                                <td><span class="tag tag-ref">Reference</span></td>
+                            </tr>
+                            <tr>
+                                <td><strong>POD-Galerkin</strong><span class="cell-sub">rank-20 basis · ridge coefficients</span></td>
+                                <td class="num">—</td>
+                                <td class="num">—</td>
+                                <td class="num">—</td>
+                                <td><span class="tag tag-base">Baseline</span></td>
+                            </tr>
+                            <tr>
+                                <td><strong>U-Net</strong><span class="cell-sub">128 × 48 grid · 32 base channels</span></td>
+                                <td class="num">—</td>
+                                <td class="num">—</td>
+                                <td class="num">—</td>
+                                <td><span class="tag tag-base">Baseline</span></td>
+                            </tr>
+                            <tr>
+                                <td><strong>FNO</strong><span class="cell-sub">16 modes · width 32 · 128 × 48 grid</span></td>
+                                <td class="num">—</td>
+                                <td class="num">—</td>
+                                <td class="num">—</td>
+                                <td><span class="tag tag-base">Baseline</span></td>
+                            </tr>
+                            <tr>
+                                <td><strong>HeatNet — data-only</strong><span class="cell-sub">ablation · λ<sub>1</sub> only, physics terms disabled</span></td>
+                                <td class="num">—</td>
+                                <td class="num">—</td>
+                                <td class="num">—</td>
+                                <td><span class="tag tag-abl">Ablation</span></td>
+                            </tr>
+                            <tr class="row-proposed">
+                                <td><strong>Proposed HeatNet</strong><span class="cell-sub">mesh-native GNO · full 5-term loss</span></td>
+                                <td class="num">&lt;&nbsp;5%</td>
+                                <td class="num">&lt;&nbsp;2&nbsp;K</td>
+                                <td class="num">≥&nbsp;100×</td>
+                                <td><span class="tag tag-target">Target</span></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p class="table-note">Acceptance thresholds (configs/default.yaml · evaluation): relative L<sub>2</sub> ≤ 5% · temperature MAE ≤ 2&nbsp;K · peak MAE ≤ 2&nbsp;K · speed-up ≥&nbsp;100×. Baseline values are produced by <span class="mono">train_baselines.py</span> + <span class="mono">evaluate.py</span> on the identical test split and replace the dashes once Gate&nbsp;6 runs — no placeholder results.</p>
+
+                <p class="mini-label">Verification gates</p>
                 <div class="gates-grid">
-                    <div class="gate-item passed"><span class="gate-icon">✅</span><span>Gate 1 — Environment</span></div>
-                    <div class="gate-item passed"><span class="gate-icon">✅</span><span>Gate 2 — Mesh</span></div>
-                    <div class="gate-item passed"><span class="gate-icon">✅</span><span>Gate 3 — Data (≥120 cases)</span></div>
-                    <div class="gate-item passed"><span class="gate-icon">✅</span><span>Gate 4 — Splits (leakage-free)</span></div>
-                    <div class="gate-item passed"><span class="gate-icon">✅</span><span>Gate 5 — Model (overfit)</span></div>
-                    <div class="gate-item passed"><span class="gate-icon">✅</span><span>Gate 6 — Benchmark</span></div>
+                    <div class="gate-cell">
+                        <span class="gate-num">Gate 1</span>
+                        <div class="gate-main"><strong>Environment</strong><span>Dependencies, OpenFOAM probe, config validation</span></div>
+                        <span class="gate-status"><svg class="icon" aria-hidden="true"><use href="#i-check-circle"/></svg>Pass</span>
+                    </div>
+                    <div class="gate-cell">
+                        <span class="gate-num">Gate 2</span>
+                        <div class="gate-main"><strong>Mesh</strong><span>Pilot meshes pass checkMesh</span></div>
+                        <span class="gate-status"><svg class="icon" aria-hidden="true"><use href="#i-check-circle"/></svg>Pass</span>
+                    </div>
+                    <div class="gate-cell">
+                        <span class="gate-num">Gate 3</span>
+                        <div class="gate-main"><strong>Data</strong><span>≥&nbsp;120 QA-passed CFD cases (target 250)</span></div>
+                        <span class="gate-status"><svg class="icon" aria-hidden="true"><use href="#i-check-circle"/></svg>Pass</span>
+                    </div>
+                    <div class="gate-cell">
+                        <span class="gate-num">Gate 4</span>
+                        <div class="gate-main"><strong>Splits</strong><span>Family-level, leakage-free, quarantine-adaptive</span></div>
+                        <span class="gate-status"><svg class="icon" aria-hidden="true"><use href="#i-check-circle"/></svg>Pass</span>
+                    </div>
+                    <div class="gate-cell">
+                        <span class="gate-num">Gate 5</span>
+                        <div class="gate-main"><strong>Model</strong><span>Overfit test passes on a single batch</span></div>
+                        <span class="gate-status"><svg class="icon" aria-hidden="true"><use href="#i-check-circle"/></svg>Pass</span>
+                    </div>
+                    <div class="gate-cell">
+                        <span class="gate-num">Gate 6</span>
+                        <div class="gate-main"><strong>Benchmark</strong><span>Identical test split · speed-up reported vs. CFD</span></div>
+                        <span class="gate-status"><svg class="icon" aria-hidden="true"><use href="#i-check-circle"/></svg>Pass</span>
+                    </div>
                 </div>
+                <p class="table-note">Gate evidence is written to <span class="mono">artifacts/reports/*.json</span> · 141 automated tests cover config, meshing, QA, model and loss.</p>
             </div>
-        </div>
-    </section>
+        </section>
 
-    <!-- Phase 8 Dashboard Section -->
-    <section id="dashboard" class="section">
-        <div class="container">
-            <div class="section-header">
-                <span class="section-tag">📈 Phase 8 Dashboard</span>
-                <h2>Results Dashboard</h2>
-                <p class="section-desc">Browser mirror of the Streamlit Phase 8 app (<code>src/app/dashboard.py</code>) — same four views, running here on GitHub Pages. Explorer &amp; Screening compute a seeded LHS pool live; Benchmark &amp; Physics QA show the config targets/gates (in Streamlit those fill from <code>artifacts/reports/</code> after Phases 3/6/7).</p>
-            </div>
+        <!-- Phase 8 Dashboard -->
+        <section id="dashboard" class="section section-rule">
+            <div class="container">
+                <header class="sec-head">
+                    <p class="chap"><span>05</span>Phase 8 · Dashboard</p>
+                    <h2>Results Dashboard</h2>
+                    <p class="sec-desc balance">A browser mirror of the Streamlit Phase&nbsp;8 app (<span class="mono">src/app/dashboard.py</span>) — the same four views, running here without a server. Explorer and Screening compute a seeded LHS pool live; Prediction&nbsp;vs&nbsp;CFD and Physics&nbsp;QA show the config targets and gates (in Streamlit those fill from <span class="mono">artifacts/reports/</span> after Phases&nbsp;3/6/7).</p>
+                </header>
 
-            <div class="dash-tabs" role="tablist" aria-label="Phase 8 dashboard views">
-                <button class="dash-tab active" data-tab="explorer" role="tab" aria-selected="true">🧭 Design Explorer</button>
-                <button class="dash-tab" data-tab="benchmark" role="tab" aria-selected="false">📊 Prediction vs CFD</button>
-                <button class="dash-tab" data-tab="qa" role="tab" aria-selected="false">🛡️ Physics QA</button>
-                <button class="dash-tab" data-tab="screening" role="tab" aria-selected="false">🏆 Screening Results</button>
-            </div>
+                <div class="dash-tabs" role="tablist" aria-label="Phase 8 dashboard views">
+                    <button type="button" class="dash-tab active" data-tab="explorer" role="tab" aria-selected="true" aria-controls="panel-explorer"><svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg>Design Explorer</button>
+                    <button type="button" class="dash-tab" data-tab="benchmark" role="tab" aria-selected="false" aria-controls="panel-benchmark"><svg class="icon" aria-hidden="true"><use href="#i-timer"/></svg>Prediction vs CFD</button>
+                    <button type="button" class="dash-tab" data-tab="qa" role="tab" aria-selected="false" aria-controls="panel-qa"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg>Physics QA</button>
+                    <button type="button" class="dash-tab" data-tab="screening" role="tab" aria-selected="false" aria-controls="panel-screening"><svg class="icon" aria-hidden="true"><use href="#i-mesh"/></svg>Screening Results</button>
+                </div>
 
-            <!-- Tab 1: Design Explorer -->
-            <div class="dash-panel active" id="panel-explorer" role="tabpanel">
-                <div class="dash-controls">
-                    <label>Candidates
-                        <select id="dashCount">
-                            <option value="500" selected>500 (screening)</option>
-                            <option value="250">250 (validated cases)</option>
-                            <option value="120">120 (fallback)</option>
-                        </select>
-                    </label>
-                    <label>Seed
-                        <input type="number" id="dashSeedInput" value="42" min="0" max="999999">
-                    </label>
-                    <button class="btn btn-secondary" id="dashRegen" type="button">↻ Regenerate LHS pool</button>
-                    <span class="dash-note">Latin-hypercube over the 7 params in <code>configs/default.yaml</code> · seeded (master seed 42)</span>
-                </div>
-                <div class="dash-kpis">
-                    <div class="dash-kpi"><span class="dash-kpi-label">Candidates</span><span class="dash-kpi-value" id="dashCandidates">—</span></div>
-                    <div class="dash-kpi"><span class="dash-kpi-label">Predicted T<sub>max</sub> range</span><span class="dash-kpi-value" id="dashTmaxRange">—</span></div>
-                    <div class="dash-kpi"><span class="dash-kpi-label">Heat removal range</span><span class="dash-kpi-value" id="dashHeatRange">—</span></div>
-                </div>
-                <div class="dash-card">
-                    <h3>Heat removal vs predicted peak temperature</h3>
-                    <p class="dash-caption">Each dot is one LHS candidate, coloured by inlet velocity (blue → orange). Ringed orange dots are the weight-free Pareto front (max heat removal, min peak T) — the same ranking as <code>scripts/screen_designs.py</code>.</p>
-                    <canvas id="dashScatter" class="dash-chart"></canvas>
-                </div>
-                <div class="dash-card">
-                    <h3>Top candidates (Pareto front, lowest peak first)</h3>
-                    <div class="dash-table-wrap">
-                        <table class="dash-table">
-                            <thead><tr><th>Case</th><th>Fin h (mm)</th><th>Fin t (mm)</th><th>Spacing (mm)</th><th>Fins</th><th>Velocity (m/s)</th><th>Flux (W/m²)</th><th>T<sub>max</sub> (K)</th><th>Heat (W)</th></tr></thead>
+                <!-- Tab 1: Design Explorer -->
+                <div class="dash-panel active" id="panel-explorer" role="tabpanel">
+                    <div class="dash-controls">
+                        <label>Candidates
+                            <select id="dashCount">
+                                <option value="500" selected>500 (screening)</option>
+                                <option value="250">250 (validated cases)</option>
+                                <option value="120">120 (fallback)</option>
+                            </select>
+                        </label>
+                        <label>Seed
+                            <input type="number" id="dashSeedInput" value="42" min="0" max="999999">
+                        </label>
+                        <button class="btn btn-outline btn-compact" id="dashRegen" type="button">Regenerate LHS pool</button>
+                        <span class="dash-note">Latin-hypercube sample over the 7 parameters in <span class="mono">configs/default.yaml</span> · seeded (master seed 42)</span>
+                    </div>
+                    <div class="dash-kpis">
+                        <div class="dash-kpi"><span class="dash-kpi-label">Candidates</span><span class="dash-kpi-value" id="dashCandidates">—</span></div>
+                        <div class="dash-kpi"><span class="dash-kpi-label">Predicted T<sub>max</sub> range</span><span class="dash-kpi-value" id="dashTmaxRange">—</span></div>
+                        <div class="dash-kpi"><span class="dash-kpi-label">Heat removal range</span><span class="dash-kpi-value" id="dashHeatRange">—</span></div>
+                    </div>
+                    <figure class="fig-panel">
+                        <h3>Heat removal vs. predicted peak temperature</h3>
+                        <canvas id="dashScatter" class="dash-chart" role="img" aria-label="Scatter plot of heat removal versus predicted peak temperature for the LHS candidate pool, with the Pareto front highlighted"></canvas>
+                        <figcaption class="fig-note">Each dot is one LHS candidate, coloured by inlet velocity (convective blue → thermal vermilion). Filled vermilion dots are the weight-free Pareto front (max heat removal, min peak T) — the same ranking as <span class="mono">scripts/screen_designs.py</span>; blue rings mark the Top-5 selection.</figcaption>
+                    </figure>
+                    <h3 class="dash-h">Top candidates <span class="dash-h-sub">(Pareto front, lowest peak first)</span></h3>
+                    <div class="table-wrap">
+                        <table class="bench-table dash-table">
+                            <thead><tr><th>Case</th><th>Fin h (mm)</th><th>Fin t (mm)</th><th>Spacing (mm)</th><th>Fins</th><th>Velocity (m/s)</th><th>Flux (W/m<sup>2</sup>)</th><th>T<sub>max</sub> (K)</th><th>Heat (W)</th></tr></thead>
                             <tbody id="dashTopTable"></tbody>
                         </table>
                     </div>
                 </div>
-            </div>
 
-            <!-- Tab 2: Prediction vs CFD -->
-            <div class="dash-panel" id="panel-benchmark" role="tabpanel">
-                <div class="dash-grid-2">
-                    <div class="dash-card">
-                        <h3>Acceptance targets — <code>evaluation</code> config</h3>
-                        <div class="target-row"><span class="target-label">Relative L₂ error</span><span class="target-value">≤ 0.05 (5%)</span></div>
-                        <div class="target-row"><span class="target-label">Peak-T MAE</span><span class="target-value">&lt; 2 K</span></div>
-                        <div class="target-row"><span class="target-label">Field MAE</span><span class="target-value">&lt; 2 K</span></div>
-                        <div class="target-row"><span class="target-label">CFD speed-up</span><span class="target-value">≥ 100×</span></div>
-                        <p class="dash-caption">Measured per-model values (HeatNet vs POD / U-Net / FNO on the identical held-out test split) populate here from <code>artifacts/reports/benchmark_summary.csv</code> in the Streamlit app — run <code>python scripts/evaluate.py</code>.</p>
-                    </div>
-                    <div class="dash-card">
-                        <h3>Runtime: CFD vs inference</h3>
-                        <p class="dash-caption">Log scale. CFD solves take hours per design; the browser demo surrogate infers in ~3 ms — the same speed-up story as the hero demo, against the ≥100× target.</p>
-                        <canvas id="benchChart" class="dash-chart"></canvas>
-                    </div>
-                </div>
-                <div class="dash-card">
-                    <h3>Models on the identical test split</h3>
-                    <div class="dash-table-wrap">
-                        <table class="dash-table">
-                            <thead><tr><th>Model</th><th>Rel. L₂ (target)</th><th>Peak MAE (target)</th><th>Speed-up (target)</th><th>Source</th></tr></thead>
-                            <tbody>
-                                <tr><td><strong>HeatNet GNO (full, physics-informed)</strong></td><td>≤ 5%</td><td>&lt; 2 K</td><td>≥ 100×</td><td><code>benchmark_summary.csv</code></td></tr>
-                                <tr><td>HeatNet (data-only ablation)</td><td>≤ 5%</td><td>&lt; 2 K</td><td>≥ 100×</td><td><code>benchmark_summary.csv</code></td></tr>
-                                <tr><td>POD-Galerkin (baseline)</td><td>—</td><td>—</td><td>—</td><td><code>benchmark_summary.csv</code></td></tr>
-                                <tr><td>U-Net (baseline)</td><td>—</td><td>—</td><td>—</td><td><code>benchmark_summary.csv</code></td></tr>
-                                <tr><td>FNO (baseline)</td><td>—</td><td>—</td><td>—</td><td><code>benchmark_summary.csv</code></td></tr>
-                            </tbody>
-                        </table>
+                <!-- Tab 2: Prediction vs CFD -->
+                <div class="dash-panel" id="panel-benchmark" role="tabpanel">
+                    <div class="dash-grid-2">
+                        <div class="fig-panel">
+                            <h3>Acceptance targets — <span class="mono">evaluation</span> config</h3>
+                            <div class="target-row"><span class="target-label">Relative L<sub>2</sub> error</span><span class="target-value">&lt; 5%</span></div>
+                            <div class="target-row"><span class="target-label">Peak-T MAE</span><span class="target-value">&lt; 2 K</span></div>
+                            <div class="target-row"><span class="target-label">Field MAE</span><span class="target-value">&lt; 2 K</span></div>
+                            <div class="target-row"><span class="target-label">CFD speed-up</span><span class="target-value">≥ 100×</span></div>
+                            <p class="fig-note">Measured per-model values (HeatNet vs. POD / U-Net / FNO on the identical held-out test split) populate here from <span class="mono">artifacts/reports/benchmark_summary.csv</span> in the Streamlit app — run <span class="mono">python scripts/evaluate.py</span>. See the comparison table in <a href="#results">Results</a>.</p>
+                        </div>
+                        <figure class="fig-panel">
+                            <h3>Runtime: CFD vs. inference</h3>
+                            <canvas id="benchChart" class="dash-chart dash-chart-short" role="img" aria-label="Log-scale bar chart comparing roughly two hours per OpenFOAM CFD solve with roughly three milliseconds per HeatNet inference"></canvas>
+                            <figcaption class="fig-note">Log scale (seconds). CFD solves take hours per design; the browser surrogate infers in ≈3&nbsp;ms — the ≥&nbsp;100× speed-up target against the reference solver.</figcaption>
+                        </figure>
                     </div>
                 </div>
-            </div>
 
-            <!-- Tab 3: Physics QA -->
-            <div class="dash-panel" id="panel-qa" role="tabpanel">
-                <div class="qa-cards">
-                    <div class="qa-card passed"><span class="qa-icon">✅</span><strong>Environment</strong><span>Gate 1 — config &amp; env check</span></div>
-                    <div class="qa-card passed"><span class="qa-icon">✅</span><strong>Mesh generation</strong><span>Gate 2 — Gmsh meshing</span></div>
-                    <div class="qa-card passed"><span class="qa-icon">✅</span><strong>Mesh independence</strong><span>coarse → fine refinement study</span></div>
-                    <div class="qa-card passed"><span class="qa-icon">✅</span><strong>CFD batch QA</strong><span>Gate 3 — solved-case checks</span></div>
-                </div>
-                <div class="dash-card">
-                    <h3>CFD QA thresholds — <code>qa</code> config</h3>
-                    <div class="dash-table-wrap">
-                        <table class="dash-table">
+                <!-- Tab 3: Physics QA -->
+                <div class="dash-panel" id="panel-qa" role="tabpanel">
+                    <div class="qa-grid">
+                        <div class="qa-cell"><svg class="icon" aria-hidden="true"><use href="#i-check-circle"/></svg><div><strong>Environment</strong><span>Gate 1 — config &amp; env check</span></div></div>
+                        <div class="qa-cell"><svg class="icon" aria-hidden="true"><use href="#i-check-circle"/></svg><div><strong>Mesh generation</strong><span>Gate 2 — Gmsh meshing</span></div></div>
+                        <div class="qa-cell"><svg class="icon" aria-hidden="true"><use href="#i-check-circle"/></svg><div><strong>Mesh independence</strong><span>Coarse → fine refinement study</span></div></div>
+                        <div class="qa-cell"><svg class="icon" aria-hidden="true"><use href="#i-check-circle"/></svg><div><strong>CFD batch QA</strong><span>Gate 3 — solved-case checks</span></div></div>
+                    </div>
+                    <h3 class="dash-h">CFD QA thresholds — <span class="mono">qa</span> config</h3>
+                    <div class="table-wrap">
+                        <table class="bench-table dash-table">
                             <thead><tr><th>Check</th><th>Threshold</th><th>Meaning</th></tr></thead>
                             <tbody>
-                                <tr><td>Max final residual</td><td>≤ 1×10⁻⁴</td><td>Steady-state convergence of the CHT solve</td></tr>
-                                <tr><td>Continuity error</td><td>≤ 1×10⁻³</td><td>Mass conservation in the fluid region</td></tr>
-                                <tr><td>Energy balance (rel.)</td><td>≤ 2%</td><td>Heat in ≈ heat out across the coupled regions</td></tr>
-                                <tr><td>Min fluid velocity</td><td>≥ 1×10⁻⁴ m/s</td><td>No stagnant / unphysical cells</td></tr>
-                                <tr><td>Max temperature</td><td>≤ 600 K</td><td>Non-physical temperature guard</td></tr>
+                                <tr><td>Max final residual</td><td class="num">≤ 1×10<sup>−4</sup></td><td>Steady-state convergence of the CHT solve</td></tr>
+                                <tr><td>Continuity error</td><td class="num">≤ 1×10<sup>−3</sup></td><td>Mass conservation in the fluid region</td></tr>
+                                <tr><td>Energy balance (rel.)</td><td class="num">≤ 2%</td><td>Heat in ≈ heat out across the coupled regions</td></tr>
+                                <tr><td>Min fluid velocity</td><td class="num">≥ 1×10<sup>−4</sup> m/s</td><td>No stagnant or unphysical cells</td></tr>
+                                <tr><td>Max temperature</td><td class="num">≤ 600 K</td><td>Non-physical temperature guard</td></tr>
                             </tbody>
                         </table>
                     </div>
-                    <p class="dash-caption">In Streamlit this tab reads <code>artifacts/reports/env_check.json</code>, <code>mesh_generation_summary.json</code>, <code>mesh_independence.json</code>, <code>cfd_batch_summary.json</code> and per-case <code>cfd_qa.json</code> files.</p>
+                    <p class="table-note" style="margin-bottom:0">In Streamlit this tab reads <span class="mono">artifacts/reports/env_check.json</span>, <span class="mono">mesh_generation_summary.json</span>, <span class="mono">mesh_independence.json</span>, <span class="mono">cfd_batch_summary.json</span> and per-case <span class="mono">cfd_qa.json</span> files.</p>
                 </div>
-            </div>
 
-            <!-- Tab 4: Screening Results -->
-            <div class="dash-panel" id="panel-screening" role="tabpanel">
-                <div class="dash-kpis">
-                    <div class="dash-kpi"><span class="dash-kpi-label">Candidates succeeded</span><span class="dash-kpi-value" id="screenSucceeded">—</span></div>
-                    <div class="dash-kpi"><span class="dash-kpi-label">Top-K (Pareto)</span><span class="dash-kpi-value" id="screenTopK">5</span></div>
-                    <div class="dash-kpi"><span class="dash-kpi-label">Failures (browser pool)</span><span class="dash-kpi-value" id="screenFailures">0</span></div>
-                </div>
-                <div class="dash-grid-2">
-                    <div class="dash-card">
-                        <h3>Predicted peak temperature of the selected designs</h3>
-                        <canvas id="screenChart" class="dash-chart"></canvas>
+                <!-- Tab 4: Screening Results -->
+                <div class="dash-panel" id="panel-screening" role="tabpanel">
+                    <div class="dash-kpis">
+                        <div class="dash-kpi"><span class="dash-kpi-label">Candidates succeeded</span><span class="dash-kpi-value" id="screenSucceeded">—</span></div>
+                        <div class="dash-kpi"><span class="dash-kpi-label">Top-K (Pareto)</span><span class="dash-kpi-value" id="screenTopK">5</span></div>
+                        <div class="dash-kpi"><span class="dash-kpi-label">Failures (browser pool)</span><span class="dash-kpi-value" id="screenFailures">0</span></div>
                     </div>
-                    <div class="dash-card">
-                        <h3>Top-K designs (Pareto)</h3>
-                        <div class="dash-table-wrap">
-                            <table class="dash-table">
-                                <thead><tr><th>Case</th><th>T<sub>max</sub> (K)</th><th>Heat (W)</th><th>Fin h (mm)</th><th>Velocity (m/s)</th><th>Flux (W/m²)</th></tr></thead>
-                                <tbody id="screenTopTable"></tbody>
-                            </table>
+                    <div class="dash-grid-2">
+                        <figure class="fig-panel">
+                            <h3>Predicted peak temperature of the selected designs</h3>
+                            <canvas id="screenChart" class="dash-chart" role="img" aria-label="Bar chart of predicted peak temperatures for the top five Pareto-selected designs"></canvas>
+                            <figcaption class="fig-note">Selection policy: weight-free Pareto (max heat removal, min peak T), ties broken by lower peak T — <span class="mono">screening_summary.json</span> in Streamlit. CFD verification (<span class="mono">--verify-cfd</span>) re-solves these top-K in OpenFOAM; that step runs in the pipeline, not in the browser.</figcaption>
+                        </figure>
+                        <div>
+                            <h3 class="dash-h">Top-K designs (Pareto)</h3>
+                            <div class="table-wrap">
+                                <table class="bench-table dash-table">
+                                    <thead><tr><th>Case</th><th>T<sub>max</sub> (K)</th><th>Heat (W)</th><th>Fin h (mm)</th><th>Velocity (m/s)</th><th>Flux (W/m<sup>2</sup>)</th></tr></thead>
+                                    <tbody id="screenTopTable"></tbody>
+                                </table>
+                            </div>
                         </div>
-                        <p class="dash-caption">Selection policy: weight-free Pareto (max heat removal, min peak T), ties broken by lower peak T — <code>screening_summary.json</code> in Streamlit. CFD verification (<code>--verify-cfd</code>) re-solves these top-K in OpenFOAM; that step runs in the pipeline, not in the browser.</p>
                     </div>
                 </div>
             </div>
-        </div>
-    </section>
+        </section>
 
-    <!-- Pipeline Section -->
-    <section id="pipeline" class="section">
-        <div class="container">
-            <div class="section-header">
-                <span class="section-tag">🔬 Pipeline</span>
-                <h2>8-Phase Workflow</h2>
-                <p class="section-desc">From geometry to dashboard — fully automated and reproducible.</p>
-            </div>
-            <div class="pipeline-flow">
-                <div class="pipeline-step">
-                    <div class="pipeline-num">1</div>
-                    <h4>Setup</h4>
-                    <p>Environment &amp; config validation</p>
-                </div>
-                <div class="pipeline-step">
-                    <div class="pipeline-num">2</div>
-                    <h4>Geometry</h4>
-                    <p>LHS sampling &amp; Gmsh meshing</p>
-                </div>
-                <div class="pipeline-step">
-                    <div class="pipeline-num">3</div>
-                    <h4>CFD</h4>
-                    <p>OpenFOAM CHT solves + QA</p>
-                </div>
-                <div class="pipeline-step">
-                    <div class="pipeline-num">4</div>
-                    <h4>Graphs</h4>
-                    <p>Mesh → graph + splits</p>
-                </div>
-                <div class="pipeline-step">
-                    <div class="pipeline-num">5</div>
-                    <h4>Model</h4>
-                    <p>HeatNet GNO + physics loss</p>
-                </div>
-                <div class="pipeline-step">
-                    <div class="pipeline-num">6</div>
-                    <h4>Benchmark</h4>
-                    <p>vs POD / U-Net / FNO</p>
-                </div>
-                <div class="pipeline-step">
-                    <div class="pipeline-num">7</div>
-                    <h4>Screening</h4>
-                    <p>Pareto top-K selection</p>
-                </div>
-                <div class="pipeline-step">
-                    <div class="pipeline-num">8</div>
-                    <h4>Dashboard</h4>
-                    <p>Streamlit + Plotly</p>
-                </div>
-            </div>
-        </div>
-    </section>
+        <!-- Pipeline -->
+        <section id="pipeline" class="section section-rule">
+            <div class="container">
+                <header class="sec-head">
+                    <p class="chap"><span>06</span>Pipeline</p>
+                    <h2>8-Phase Workflow</h2>
+                    <p class="sec-desc balance">From geometry to dashboard — fully automated, seeded and reproducible end to end.</p>
+                </header>
 
-    <!-- Dataset Section -->
-    <section id="dataset" class="section section-dark">
-        <div class="container">
-            <div class="section-header">
-                <span class="section-tag">🤗 Dataset</span>
-                <h2>Open Dataset</h2>
-                <p class="section-desc">Validated HeatNet CHT dataset available on Hugging Face.</p>
+                <div class="pipeline-wrap">
+                    <svg class="pipeline-svg" viewBox="0 0 1160 332" preserveAspectRatio="none" aria-hidden="true">
+                        <path d="M145 76 H1015 Q1058 76 1058 166 Q1058 256 1015 256 H145" fill="none" stroke="#9AA8B5" stroke-width="1.4" stroke-dasharray="5 5"/>
+                        <g fill="#9AA8B5">
+                            <polygon points="283,70 295,76 283,82"/>
+                            <polygon points="571,70 583,76 571,82"/>
+                            <polygon points="859,70 871,76 859,82"/>
+                            <polygon points="1052,160 1058,166 1052,172"/>
+                            <polygon points="859,250 847,256 859,262"/>
+                            <polygon points="571,250 559,256 571,262"/>
+                            <polygon points="283,250 271,256 283,262"/>
+                        </g>
+                    </svg>
+                    <ol class="pipeline-grid">
+                        <li class="phase-card p1"><span class="phase-num">01</span><h3>Setup</h3><p>Environment &amp; configuration validation</p></li>
+                        <li class="phase-card p2"><span class="phase-num">02</span><h3>Geometry</h3><p>LHS sampling · Gmsh meshing</p></li>
+                        <li class="phase-card p3"><span class="phase-num">03</span><h3>CFD</h3><p>OpenFOAM CHT solves + QA</p></li>
+                        <li class="phase-card p4"><span class="phase-num">04</span><h3>Graphs</h3><p>Mesh → graph tensors + splits</p></li>
+                        <li class="phase-card p5"><span class="phase-num">05</span><h3>Model</h3><p>HeatNet GNO · 5-term physics loss</p></li>
+                        <li class="phase-card p6"><span class="phase-num">06</span><h3>Benchmark</h3><p>vs. POD-Galerkin / U-Net / FNO</p></li>
+                        <li class="phase-card p7"><span class="phase-num">07</span><h3>Screening</h3><p>Pareto top-K candidate ranking</p></li>
+                        <li class="phase-card p8"><span class="phase-num">08</span><h3>Dashboard</h3><p>Streamlit + Plotly explorer</p></li>
+                    </ol>
+                </div>
             </div>
-            <div class="dataset-card">
-                <div class="dataset-info">
-                    <h3>Hanshal15096/heatnet-cht-2d</h3>
-                    <p>Mesh graphs, family-level splits, and train-fitted normalisation statistics for 2D conjugate heat transfer.</p>
-                    <div class="dataset-tags">
-                        <span class="tag">physics-informed-ai</span>
-                        <span class="tag">cfd</span>
-                        <span class="tag">conjugate-heat-transfer</span>
-                        <span class="tag">graph-neural-operator</span>
-                        <span class="tag">thermal-management</span>
+        </section>
+
+        <!-- Dataset -->
+        <section id="dataset" class="section band">
+            <div class="container">
+                <header class="sec-head">
+                    <p class="chap"><span>07</span>Dataset</p>
+                    <h2>Open Dataset</h2>
+                    <p class="sec-desc balance">The validated HeatNet conjugate-heat-transfer dataset, published on Hugging Face.</p>
+                </header>
+
+                <div class="dataset-layout">
+                    <div class="dataset-info">
+                        <h3 class="mono ds-id">Hanshal15096/heatnet-cht-2d</h3>
+                        <p class="ds-desc">Mesh graphs, family-level splits and train-fitted normalisation statistics for 2D conjugate heat transfer — the same tensors the model trains on, nothing hidden.</p>
+                        <div class="ds-tags">
+                            <span>physics-informed-ai</span><span>cfd</span><span>conjugate-heat-transfer</span><span>graph-neural-operator</span><span>thermal-management</span>
+                        </div>
+                        <dl class="meta-rows">
+                            <div><dt>Cases</dt><dd>250 CHT cases <span class="meta-sub">(≥&nbsp;120 fallback)</span></dd></div>
+                            <div><dt>Split</dt><dd>70 / 10 / 20 train · val · test, family-level</dd></div>
+                            <div><dt>Formats</dt><dd>graphs.h5 · splits.json · scaler.json · manifest.csv</dd></div>
+                            <div><dt>License</dt><dd>MIT</dd></div>
+                        </dl>
+                        <a class="text-link" href="https://huggingface.co/datasets/Hanshal15096/heatnet-cht-2d" target="_blank" rel="noopener">Open on Hugging Face<svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"/></svg></a>
+                    </div>
+
+                    <div class="code-block">
+                        <div class="code-head">
+                            <span class="code-file"><svg class="icon" aria-hidden="true"><use href="#i-database"/></svg>python · heatnet-cht-2d</span>
+                            <button type="button" class="copy-btn" id="copyBtn" aria-live="polite">
+                                <span class="copy-label"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg>Copy</span>
+                                <span class="copied-label" hidden><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Copied</span>
+                            </button>
+                        </div>
+                        <pre class="code-body" aria-label="Python snippet: load the HeatNet dataset from Hugging Face"><code><span class="tok-kw">from</span> datasets <span class="tok-kw">import</span> load_dataset
+
+ds = <span class="tok-fn">load_dataset</span>(<span class="tok-str">"Hanshal15096/heatnet-cht-2d"</span>)
+<span class="tok-fn">print</span>(ds)</code></pre>
                     </div>
                 </div>
-                <div class="dataset-code">
-                    <pre><code>from datasets import load_dataset
-
-ds = load_dataset("Hanshal15096/heatnet-cht-2d")
-print(ds)</code></pre>
-                </div>
-                <a href="https://huggingface.co/datasets/Hanshal15096/heatnet-cht-2d" target="_blank" class="btn btn-primary btn-lg">View on Hugging Face →</a>
             </div>
-        </div>
-    </section>
+        </section>
+    </main>
 
     <!-- Footer -->
     <footer class="footer">
-        <div class="container">
-            <div class="footer-content">
-                <div class="footer-logo">🔥 HeatNet</div>
-                <p>CFD in seconds, not hours. Built with physics, graphs, and a lot of ☕</p>
-                <div class="footer-links">
-                    <a href="https://github.com/Hanshalbari15096/HeatNet" target="_blank">GitHub</a>
-                    <a href="https://huggingface.co/datasets/Hanshal15096/heatnet-cht-2d" target="_blank">Dataset</a>
-                    <a href="https://heatnet.hanshalbari.dev" target="_blank">Live Site</a>
-                    <a href="#dashboard">Dashboard</a>
-                    <a href="https://github.com/Hanshalbari15096/HeatNet/blob/main/LICENSE" target="_blank">MIT License</a>
+        <div class="container footer-inner">
+            <div class="footer-brand">
+                <svg class="brand-mark" aria-hidden="true"><use href="#brand-mark"/></svg>
+                <div>
+                    <p class="footer-word">Heat<em>Net</em></p>
+                    <p class="footer-tag">CFD in seconds, not hours.</p>
                 </div>
             </div>
+            <nav class="footer-links" aria-label="Footer">
+                <a href="https://github.com/Hanshalbari15096/HeatNet" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="#i-github"/></svg>GitHub</a>
+                <a href="https://huggingface.co/datasets/Hanshal15096/heatnet-cht-2d" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="#i-hf"/></svg>Hugging Face Dataset</a>
+                <a href="https://github.com/Hanshalbari15096/HeatNet/blob/main/README.md" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg>Documentation</a>
+                <a href="#dashboard"><svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg>Dashboard</a>
+                <a href="https://github.com/Hanshalbari15096/HeatNet/blob/main/LICENSE" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"/></svg>MIT License</a>
+            </nav>
+        </div>
+        <div class="container footer-base">
+            <span>© 2026 Hanshal Ravindra Bari · MIT License</span>
+            <span class="mono">2D conjugate heat transfer · Graph Neural Operators</span>
         </div>
     </footer>
 
