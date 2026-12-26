@@ -25,6 +25,10 @@ def test_cfd_case_writes_region_properties(tmp_path):
     assert "energyCoupling" in top_solution
     fluid_solution = (case / "system" / "fluid" / "fvSolution").read_text()
     assert "h               0.4;" in fluid_solution
+    assert "kOmegaSST" in (case / "constant" / "fluid" / "turbulenceProperties").read_text()
+    assert "laminar" in (case / "constant" / "solid" / "turbulenceProperties").read_text()
+    for field in ("k", "omega", "nut"):
+        assert (case / "0" / "fluid" / field).is_file()
 
 
 def test_cfd_case_has_si_interface_and_flux(tmp_path):
