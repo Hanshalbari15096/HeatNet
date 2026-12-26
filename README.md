@@ -449,51 +449,56 @@ print(ds)
 ## 🚀 Deployment
 
 The interactive showcase lives in [`website/`](website/) — plain HTML/CSS/JS, no build step, no server.
-It is published twice from that one folder: to **GitHub Pages** on your own domain, and to **Vercel**
-straight from the Git history.
+It is published from that one folder, and is reachable on **your own domain** with no login.
 
 <div align="center">
 
-| | 🌐 Your domain | ▲️ Vercel |
-|:--|:--|:--|
-| **URL** | [heatnet.hanshalbari.dev](https://heatnet.hanshalbari.dev) | [heatnet-zeta.vercel.app](https://heatnet-zeta.vercel.app) |
-| **Hosting** | GitHub Pages | Vercel (GitHub integration) |
-| **Published from** | `main` → `/website` | `main` → root directory `website` |
-| **Auth** | none — open to everyone | Vercel login, until team protection is disabled |
-| **TLS** | auto-issued by GitHub | auto-issued by Vercel |
+| | 🌐 Live now | 📄 Alternative | ▲️ Vercel |
+|:--|:--|:--|:--|
+| **URL** | [heatnet.hanshalbari.dev](https://heatnet.hanshalbari.dev) | hanshalbari15096.github.io/HeatNet | [heatnet-zeta.vercel.app](https://heatnet-zeta.vercel.app) |
+| **Hosting** | Vercel + custom domain | GitHub Pages | Vercel (GitHub integration) |
+| **Published from** | `main` → root directory `website` | `main` → folder `/website` | `main` → root directory `website` |
+| **Auth** | none — open to everyone | none — open to everyone | Vercel login, until team protection is disabled |
+| **Rebuilds on push** | ✅ automatic | ✅ automatic | ✅ automatic |
 
 </div>
 
-### 🌐 GitHub Pages — heatnet.hanshalbari.dev
+### 🌐 heatnet.hanshalbari.dev — live, no login
 
-Your own domain, no Vercel account, no login. Everything is already in the repo:
-
-| File | Purpose |
-|:--|:--|
-| [`website/CNAME`](website/CNAME) | tells GitHub Pages which domain this site owns |
-| [`website/.nojekyll`](website/.nojekyll) | publishes the files verbatim instead of running them through Jekyll |
-
-**One-time setup — enable Pages for the repository:**
-
-1. Open **Settings → Pages** for this repo
-2. **Source:** `Deploy from a branch`
-3. **Branch:** `main`, **folder:** `/website`
-4. **Save**
-
-GitHub builds the site, verifies the domain and issues the certificate automatically.
-`hanshalbari.dev` is already a verified GitHub Pages domain, so the `heatnet` subdomain is
-verified with it — no TXT challenge needed.
+The custom domain is attached to the Vercel project, and custom domains are exempt from the
+team's Deployment Protection — so this URL is open to everyone, with no Vercel account.
 
 **DNS — one record at Name.com** (where `hanshalbari.dev` is hosted):
 
 | Type | Host | Answer |
 |:--|:--|:--|
+| `CNAME` | `heatnet` | `cname.vercel-dns.com` |
+
+Vercel issues the certificate automatically once the record resolves. ✅ Already live.
+
+### 📄 Alternative: serve it from GitHub Pages
+
+Everything needed is already in the repo — [`website/CNAME`](website/CNAME) declares the domain and
+[`website/.nojekyll`](website/.nojekyll) publishes the files verbatim.
+
+**1. Enable Pages for the repository** (one-time):
+
+> **Settings → Pages** → Source: `Deploy from a branch` → Branch `main`, folder `/website` → **Save**
+
+`hanshalbari.dev` is already a verified GitHub Pages domain, so the `heatnet` subdomain is verified
+along with it — no TXT challenge needed.
+
+**2. Point the DNS at GitHub Pages** instead of Vercel:
+
+| Type | Host | Answer |
+|:--|:--|:--|
 | `CNAME` | `heatnet` | `hanshalbari15096.github.io` |
 
-After that record propagates the site is live at **https://heatnet.hanshalbari.dev**
-(and at `https://hanshalbari15096.github.io/HeatNet/`).
+After that the site is served by GitHub Pages at **https://heatnet.hanshalbari.dev**
+(and at `https://hanshalbari15096.github.io/HeatNet/`). The custom domain should then be released
+from the Vercel project so only one host claims it.
 
-### ▲️ Vercel — heatnet-zeta.vercel.app
+### ▲️ Vercel project
 
 The Vercel project is linked directly to this repository, so **every push to `main` redeploys automatically** — no manual step.
 
@@ -505,6 +510,7 @@ The Vercel project is linked directly to this repository, so **every push to `ma
 | Build command | *(none)* |
 | Output directory | *(none — files served as-is)* |
 | Production branch | `main` |
+| Custom domain | `heatnet.hanshalbari.dev` |
 
 Manual redeploy from a clone:
 
@@ -515,10 +521,10 @@ vercel --prod                             # deploy the current branch
 ```
 
 <details>
-<summary>⚠️ <b>Making the Vercel URL public too</b></summary>
+<summary>⚠️ <b>Making heatnet-zeta.vercel.app public too</b></summary>
 
-The team has **Deployment Protection** enabled, so `heatnet-zeta.vercel.app` asks visitors to
-sign in to Vercel. To publish it openly:
+The team has **Deployment Protection** enabled, so the bare `heatnet-zeta.vercel.app` URL asks
+visitors to sign in to Vercel. To publish that one openly:
 
 - **Dashboard:** Team Settings → General → Deployment Protection → **Disable**, or
   project `heatnet` → Settings → Deployment Protection → turn off *Vercel Authentication*.
