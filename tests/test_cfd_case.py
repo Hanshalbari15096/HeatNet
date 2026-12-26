@@ -18,7 +18,7 @@ def test_cfd_case_writes_region_properties(tmp_path):
     assert "fluid   (fluid)" in rp
     assert "solid   (solid)" in rp
     solid_solver = (case / "system" / "solid" / "fvSolution").read_text()
-    assert "h               1.0;" in solid_solver
+    assert "h               0.5;" in solid_solver
     fluid_schemes = (case / "system" / "fluid" / "fvSchemes").read_text()
     assert "div(phi,h)      bounded Gauss upwind;" in fluid_schemes
     top_solution = (case / "system" / "fvSolution").read_text()
