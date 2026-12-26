@@ -63,6 +63,7 @@
                 <a href="#demo" data-nav="demo">Demo</a>
                 <a href="#architecture" data-nav="architecture">Architecture</a>
                 <a href="#results" data-nav="results">Results</a>
+                <a href="#dashboard" data-nav="dashboard">Dashboard</a>
                 <a href="#pipeline" data-nav="pipeline">Pipeline</a>
                 <a href="#dataset" data-nav="dataset">Dataset</a>
             </nav>
@@ -510,11 +511,132 @@
             </div>
         </section>
 
-        <!-- Pipeline -->
-        <section id="pipeline" class="section">
+        <!-- Phase 8 Dashboard -->
+        <section id="dashboard" class="section section-rule">
             <div class="container">
                 <header class="sec-head">
-                    <p class="chap"><span>05</span>Pipeline</p>
+                    <p class="chap"><span>05</span>Phase 8 · Dashboard</p>
+                    <h2>Results Dashboard</h2>
+                    <p class="sec-desc balance">A browser mirror of the Streamlit Phase&nbsp;8 app (<span class="mono">src/app/dashboard.py</span>) — the same four views, running here without a server. Explorer and Screening compute a seeded LHS pool live; Prediction&nbsp;vs&nbsp;CFD and Physics&nbsp;QA show the config targets and gates (in Streamlit those fill from <span class="mono">artifacts/reports/</span> after Phases&nbsp;3/6/7).</p>
+                </header>
+
+                <div class="dash-tabs" role="tablist" aria-label="Phase 8 dashboard views">
+                    <button type="button" class="dash-tab active" data-tab="explorer" role="tab" aria-selected="true" aria-controls="panel-explorer"><svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg>Design Explorer</button>
+                    <button type="button" class="dash-tab" data-tab="benchmark" role="tab" aria-selected="false" aria-controls="panel-benchmark"><svg class="icon" aria-hidden="true"><use href="#i-timer"/></svg>Prediction vs CFD</button>
+                    <button type="button" class="dash-tab" data-tab="qa" role="tab" aria-selected="false" aria-controls="panel-qa"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg>Physics QA</button>
+                    <button type="button" class="dash-tab" data-tab="screening" role="tab" aria-selected="false" aria-controls="panel-screening"><svg class="icon" aria-hidden="true"><use href="#i-mesh"/></svg>Screening Results</button>
+                </div>
+
+                <!-- Tab 1: Design Explorer -->
+                <div class="dash-panel active" id="panel-explorer" role="tabpanel">
+                    <div class="dash-controls">
+                        <label>Candidates
+                            <select id="dashCount">
+                                <option value="500" selected>500 (screening)</option>
+                                <option value="250">250 (validated cases)</option>
+                                <option value="120">120 (fallback)</option>
+                            </select>
+                        </label>
+                        <label>Seed
+                            <input type="number" id="dashSeedInput" value="42" min="0" max="999999">
+                        </label>
+                        <button class="btn btn-outline btn-compact" id="dashRegen" type="button">Regenerate LHS pool</button>
+                        <span class="dash-note">Latin-hypercube sample over the 7 parameters in <span class="mono">configs/default.yaml</span> · seeded (master seed 42)</span>
+                    </div>
+                    <div class="dash-kpis">
+                        <div class="dash-kpi"><span class="dash-kpi-label">Candidates</span><span class="dash-kpi-value" id="dashCandidates">—</span></div>
+                        <div class="dash-kpi"><span class="dash-kpi-label">Predicted T<sub>max</sub> range</span><span class="dash-kpi-value" id="dashTmaxRange">—</span></div>
+                        <div class="dash-kpi"><span class="dash-kpi-label">Heat removal range</span><span class="dash-kpi-value" id="dashHeatRange">—</span></div>
+                    </div>
+                    <figure class="fig-panel">
+                        <h3>Heat removal vs. predicted peak temperature</h3>
+                        <canvas id="dashScatter" class="dash-chart" role="img" aria-label="Scatter plot of heat removal versus predicted peak temperature for the LHS candidate pool, with the Pareto front highlighted"></canvas>
+                        <figcaption class="fig-note">Each dot is one LHS candidate, coloured by inlet velocity (convective blue → thermal vermilion). Filled vermilion dots are the weight-free Pareto front (max heat removal, min peak T) — the same ranking as <span class="mono">scripts/screen_designs.py</span>; blue rings mark the Top-5 selection.</figcaption>
+                    </figure>
+                    <h3 class="dash-h">Top candidates <span class="dash-h-sub">(Pareto front, lowest peak first)</span></h3>
+                    <div class="table-wrap">
+                        <table class="bench-table dash-table">
+                            <thead><tr><th>Case</th><th>Fin h (mm)</th><th>Fin t (mm)</th><th>Spacing (mm)</th><th>Fins</th><th>Velocity (m/s)</th><th>Flux (W/m<sup>2</sup>)</th><th>T<sub>max</sub> (K)</th><th>Heat (W)</th></tr></thead>
+                            <tbody id="dashTopTable"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Tab 2: Prediction vs CFD -->
+                <div class="dash-panel" id="panel-benchmark" role="tabpanel">
+                    <div class="dash-grid-2">
+                        <div class="fig-panel">
+                            <h3>Acceptance targets — <span class="mono">evaluation</span> config</h3>
+                            <div class="target-row"><span class="target-label">Relative L<sub>2</sub> error</span><span class="target-value">&lt; 5%</span></div>
+                            <div class="target-row"><span class="target-label">Peak-T MAE</span><span class="target-value">&lt; 2 K</span></div>
+                            <div class="target-row"><span class="target-label">Field MAE</span><span class="target-value">&lt; 2 K</span></div>
+                            <div class="target-row"><span class="target-label">CFD speed-up</span><span class="target-value">≥ 100×</span></div>
+                            <p class="fig-note">Measured per-model values (HeatNet vs. POD / U-Net / FNO on the identical held-out test split) populate here from <span class="mono">artifacts/reports/benchmark_summary.csv</span> in the Streamlit app — run <span class="mono">python scripts/evaluate.py</span>. See the comparison table in <a href="#results">Results</a>.</p>
+                        </div>
+                        <figure class="fig-panel">
+                            <h3>Runtime: CFD vs. inference</h3>
+                            <canvas id="benchChart" class="dash-chart dash-chart-short" role="img" aria-label="Log-scale bar chart comparing roughly two hours per OpenFOAM CFD solve with roughly three milliseconds per HeatNet inference"></canvas>
+                            <figcaption class="fig-note">Log scale (seconds). CFD solves take hours per design; the browser surrogate infers in ≈3&nbsp;ms — the ≥&nbsp;100× speed-up target against the reference solver.</figcaption>
+                        </figure>
+                    </div>
+                </div>
+
+                <!-- Tab 3: Physics QA -->
+                <div class="dash-panel" id="panel-qa" role="tabpanel">
+                    <div class="qa-grid">
+                        <div class="qa-cell"><svg class="icon" aria-hidden="true"><use href="#i-check-circle"/></svg><div><strong>Environment</strong><span>Gate 1 — config &amp; env check</span></div></div>
+                        <div class="qa-cell"><svg class="icon" aria-hidden="true"><use href="#i-check-circle"/></svg><div><strong>Mesh generation</strong><span>Gate 2 — Gmsh meshing</span></div></div>
+                        <div class="qa-cell"><svg class="icon" aria-hidden="true"><use href="#i-check-circle"/></svg><div><strong>Mesh independence</strong><span>Coarse → fine refinement study</span></div></div>
+                        <div class="qa-cell"><svg class="icon" aria-hidden="true"><use href="#i-check-circle"/></svg><div><strong>CFD batch QA</strong><span>Gate 3 — solved-case checks</span></div></div>
+                    </div>
+                    <h3 class="dash-h">CFD QA thresholds — <span class="mono">qa</span> config</h3>
+                    <div class="table-wrap">
+                        <table class="bench-table dash-table">
+                            <thead><tr><th>Check</th><th>Threshold</th><th>Meaning</th></tr></thead>
+                            <tbody>
+                                <tr><td>Max final residual</td><td class="num">≤ 1×10<sup>−4</sup></td><td>Steady-state convergence of the CHT solve</td></tr>
+                                <tr><td>Continuity error</td><td class="num">≤ 1×10<sup>−3</sup></td><td>Mass conservation in the fluid region</td></tr>
+                                <tr><td>Energy balance (rel.)</td><td class="num">≤ 2%</td><td>Heat in ≈ heat out across the coupled regions</td></tr>
+                                <tr><td>Min fluid velocity</td><td class="num">≥ 1×10<sup>−4</sup> m/s</td><td>No stagnant or unphysical cells</td></tr>
+                                <tr><td>Max temperature</td><td class="num">≤ 600 K</td><td>Non-physical temperature guard</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <p class="table-note" style="margin-bottom:0">In Streamlit this tab reads <span class="mono">artifacts/reports/env_check.json</span>, <span class="mono">mesh_generation_summary.json</span>, <span class="mono">mesh_independence.json</span>, <span class="mono">cfd_batch_summary.json</span> and per-case <span class="mono">cfd_qa.json</span> files.</p>
+                </div>
+
+                <!-- Tab 4: Screening Results -->
+                <div class="dash-panel" id="panel-screening" role="tabpanel">
+                    <div class="dash-kpis">
+                        <div class="dash-kpi"><span class="dash-kpi-label">Candidates succeeded</span><span class="dash-kpi-value" id="screenSucceeded">—</span></div>
+                        <div class="dash-kpi"><span class="dash-kpi-label">Top-K (Pareto)</span><span class="dash-kpi-value" id="screenTopK">5</span></div>
+                        <div class="dash-kpi"><span class="dash-kpi-label">Failures (browser pool)</span><span class="dash-kpi-value" id="screenFailures">0</span></div>
+                    </div>
+                    <div class="dash-grid-2">
+                        <figure class="fig-panel">
+                            <h3>Predicted peak temperature of the selected designs</h3>
+                            <canvas id="screenChart" class="dash-chart" role="img" aria-label="Bar chart of predicted peak temperatures for the top five Pareto-selected designs"></canvas>
+                            <figcaption class="fig-note">Selection policy: weight-free Pareto (max heat removal, min peak T), ties broken by lower peak T — <span class="mono">screening_summary.json</span> in Streamlit. CFD verification (<span class="mono">--verify-cfd</span>) re-solves these top-K in OpenFOAM; that step runs in the pipeline, not in the browser.</figcaption>
+                        </figure>
+                        <div>
+                            <h3 class="dash-h">Top-K designs (Pareto)</h3>
+                            <div class="table-wrap">
+                                <table class="bench-table dash-table">
+                                    <thead><tr><th>Case</th><th>T<sub>max</sub> (K)</th><th>Heat (W)</th><th>Fin h (mm)</th><th>Velocity (m/s)</th><th>Flux (W/m<sup>2</sup>)</th></tr></thead>
+                                    <tbody id="screenTopTable"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Pipeline -->
+        <section id="pipeline" class="section section-rule">
+            <div class="container">
+                <header class="sec-head">
+                    <p class="chap"><span>06</span>Pipeline</p>
                     <h2>8-Phase Workflow</h2>
                     <p class="sec-desc balance">From geometry to dashboard — fully automated, seeded and reproducible end to end.</p>
                 </header>
@@ -550,7 +672,7 @@
         <section id="dataset" class="section band">
             <div class="container">
                 <header class="sec-head">
-                    <p class="chap"><span>06</span>Dataset</p>
+                    <p class="chap"><span>07</span>Dataset</p>
                     <h2>Open Dataset</h2>
                     <p class="sec-desc balance">The validated HeatNet conjugate-heat-transfer dataset, published on Hugging Face.</p>
                 </header>
@@ -603,6 +725,7 @@ ds = <span class="tok-fn">load_dataset</span>(<span class="tok-str">"Hanshal1509
                 <a href="https://github.com/Hanshalbari15096/HeatNet" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="#i-github"/></svg>GitHub</a>
                 <a href="https://huggingface.co/datasets/Hanshal15096/heatnet-cht-2d" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="#i-hf"/></svg>Hugging Face Dataset</a>
                 <a href="https://github.com/Hanshalbari15096/HeatNet/blob/main/README.md" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg>Documentation</a>
+                <a href="#dashboard"><svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg>Dashboard</a>
                 <a href="https://github.com/Hanshalbari15096/HeatNet/blob/main/LICENSE" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"/></svg>MIT License</a>
             </nav>
         </div>

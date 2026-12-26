@@ -498,7 +498,7 @@ function setupNav() {
         });
     }
 
-    const sections = ['overview', 'demo', 'architecture', 'results', 'pipeline', 'dataset']
+    const sections = ['overview', 'demo', 'architecture', 'results', 'dashboard', 'pipeline', 'dataset']
         .map((id) => document.getElementById(id))
         .filter(Boolean);
     const navById = {};
@@ -523,4 +523,369 @@ document.addEventListener('DOMContentLoaded', () => {
     setupLossPills();
     setupCopyButton();
     setupNav();
+    initPhase8Dashboard();
 });
+
+
+/* ------------------------------------------------------------------ */
+/* Phase 8 dashboard — browser mirror of src/app/dashboard.py          */
+/* Explorer/Screening compute a seeded LHS pool in-browser with the   */
+/* demo surrogate; Benchmark/QA show config targets & gates (the       */
+/* Streamlit app fills those tabs from artifacts/reports/*).           */
+/* ------------------------------------------------------------------ */
+function initPhase8Dashboard() {
+    const DIMS = [
+        { key: 'finHeight', min: 5, max: 30 },
+        { key: 'finThickness', min: 1, max: 4 },
+        { key: 'finSpacing', min: 2, max: 10 },
+        { key: 'nFins', min: 3, max: 10, int: true },
+        { key: 'inletVel', min: 0.5, max: 5 },
+        { key: 'heatFlux', min: 1000, max: 20000 },
+        { key: 'inletTemp', min: 298, max: 313 }
+    ];
+    const TOP_K = 5;
+    let pool = [];
+    let paretoIdx = new Set();
+    let topIndices = [];
+
+    function mulberry32(seed) {
+        return function () {
+            seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+            let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+            t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+            return ((t ^ t >>> 14) >>> 0) / 4294967296;
+        };
+    }
+
+    // Same surrogate family as the Thermal Explorer metrics (deltaFor-based
+    // peak temperature, heat-removal model), extended with the seventh
+    // config parameter (inlet temperature) and small centred geometry terms
+    // that vanish at the demo defaults.
+    function predict(p) {
+        const delta = (14 + (p.heatFlux / 20000) * 58) / (1 + (p.inletVel - 0.5) * 0.20);
+        const tMaxK = 298 + delta * 1.30
+            + (p.inletTemp - 298) * 0.8
+            - (p.finHeight - 15) * 0.25
+            - (p.finSpacing - 6) * 0.3
+            - (p.finThickness - 2) * 0.8
+            - (p.nFins - 6) * 0.5;
+        const heatW = Math.max(0.1,
+            (2.2 + p.inletVel * 1.35 + p.nFins * 0.35)
+            * (0.55 + p.heatFlux / 20000)
+            * (1 + (p.finThickness - 2) * 0.04)
+            * Math.exp(-(p.inletTemp - 298) * 0.004));
+        return { tMaxK: tMaxK, heatW: heatW };
+    }
+
+    function sampleLHS(n, seed) {
+        const rng = mulberry32(seed);
+        const strata = DIMS.map(() => {
+            const idx = Array.from({ length: n }, (_, i) => i);
+            for (let i = n - 1; i > 0; i--) {
+                const j = Math.floor(rng() * (i + 1));
+                const tmp = idx[i]; idx[i] = idx[j]; idx[j] = tmp;
+            }
+            return idx;
+        });
+        const rows = [];
+        for (let i = 0; i < n; i++) {
+            const row = {};
+            DIMS.forEach((d, dim) => {
+                const u = (strata[dim][i] + rng()) / n;
+                let v = d.min + u * (d.max - d.min);
+                if (d.int) v = Math.min(d.max, Math.max(d.min, Math.round(v)));
+                row[d.key] = v;
+            });
+            rows.push(row);
+        }
+        return rows;
+    }
+
+    // Weight-free Pareto fronts on (max heat removal, min peak T) —
+    // same non-dominated sorting as scripts/screen_designs.py.
+    function paretoFronts(objectives) {
+        const remaining = new Set(objectives.map((_, i) => i));
+        const fronts = [];
+        while (remaining.size) {
+            const front = [];
+            for (const i of remaining) {
+                const hi = objectives[i][0], ti = objectives[i][1];
+                let dominated = false;
+                for (const j of remaining) {
+                    if (j === i) continue;
+                    const hj = objectives[j][0], tj = objectives[j][1];
+                    if (hj >= hi && tj <= ti && (hj > hi || tj < ti)) { dominated = true; break; }
+                }
+                if (!dominated) front.push(i);
+            }
+            if (!front.length) break;
+            fronts.push(front.sort((a, b) => a - b));
+            front.forEach(i => remaining.delete(i));
+        }
+        return fronts;
+    }
+
+    function buildPool(n, seed) {
+        pool = sampleLHS(n, seed).map((p, i) => Object.assign(
+            { caseId: 'cand-' + String(i + 1).padStart(3, '0') }, p, predict(p)));
+        const objectives = pool.map(c => [c.heatW, c.tMaxK]);
+        const fronts = paretoFronts(objectives);
+        paretoIdx = new Set(fronts.length ? fronts[0] : []);
+        topIndices = [];
+        for (const front of fronts) {
+            const sorted = front.slice().sort((a, b) => objectives[a][1] - objectives[b][1]);
+            topIndices.push.apply(topIndices, sorted);
+            if (topIndices.length >= TOP_K) break;
+        }
+        topIndices = topIndices.slice(0, TOP_K);
+    }
+
+    function setupCanvas(canvas) {
+        if (!canvas) return null;
+        const rect = canvas.getBoundingClientRect();
+        if (!rect.width || !rect.height) return null;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.round(rect.width * dpr);
+        canvas.height = Math.round(rect.height * dpr);
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        return { ctx: ctx, w: rect.width, h: rect.height };
+    }
+
+    const INK = '#111820', MUTED = '#4A5568', GRID = '#E0DBCD', BLUE = '#1B4965', VERM = '#D9480F';
+    const MONO = '"JetBrains Mono", monospace';
+
+    function velColor(t) {
+        const r = Math.round(27 + (217 - 27) * t);
+        const g = Math.round(73 + (72 - 73) * t);
+        const b = Math.round(101 + (15 - 101) * t);
+        return 'rgba(' + r + ',' + g + ',' + b + ',0.72)';
+    }
+
+    function drawScatter() {
+        const canvas = document.getElementById('dashScatter');
+        if (!canvas || !pool.length) return;
+        const s = setupCanvas(canvas);
+        if (!s) return;
+        const ctx = s.ctx, w = s.w, h = s.h;
+        const pad = { l: 52, r: 16, t: 30, b: 42 };
+        const iw = w - pad.l - pad.r, ih = h - pad.t - pad.b;
+        ctx.clearRect(0, 0, w, h);
+
+        const xs = pool.map(c => c.heatW), ys = pool.map(c => c.tMaxK);
+        let xMin = Math.min.apply(null, xs), xMax = Math.max.apply(null, xs);
+        let yMin = Math.min.apply(null, ys), yMax = Math.max.apply(null, ys);
+        const xPad = (xMax - xMin) * 0.06 || 1, yPad = (yMax - yMin) * 0.06 || 1;
+        xMin -= xPad; xMax += xPad; yMin -= yPad; yMax += yPad;
+        const X = v => pad.l + (v - xMin) / (xMax - xMin) * iw;
+        const Y = v => pad.t + (yMax - v) / (yMax - yMin) * ih;
+
+        ctx.font = '10px ' + MONO;
+        ctx.strokeStyle = GRID;
+        ctx.fillStyle = MUTED;
+        ctx.lineWidth = 1;
+        for (let g = 0; g <= 4; g++) {
+            const xv = xMin + (xMax - xMin) * g / 4;
+            const yv = yMin + (yMax - yMin) * g / 4;
+            ctx.beginPath(); ctx.moveTo(X(xv), pad.t); ctx.lineTo(X(xv), pad.t + ih); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(pad.l, Y(yv)); ctx.lineTo(pad.l + iw, Y(yv)); ctx.stroke();
+            ctx.textAlign = 'center';
+            ctx.fillText(xv.toFixed(1), X(xv), pad.t + ih + 15);
+            ctx.textAlign = 'right';
+            ctx.fillText(yv.toFixed(0), pad.l - 8, Y(yv) + 3);
+        }
+        ctx.textAlign = 'center';
+        ctx.fillStyle = INK;
+        ctx.fillText('Heat removal [W]', pad.l + iw / 2, h - 5);
+        ctx.save();
+        ctx.translate(12, pad.t + ih / 2); ctx.rotate(-Math.PI / 2);
+        ctx.fillText('Predicted Tmax [K]', 0, 0);
+        ctx.restore();
+
+        pool.forEach(c => {
+            const t = (c.inletVel - 0.5) / 4.5;
+            ctx.beginPath();
+            ctx.arc(X(c.heatW), Y(c.tMaxK), 2.4, 0, Math.PI * 2);
+            ctx.fillStyle = velColor(t);
+            ctx.fill();
+        });
+        paretoIdx.forEach(idx => {
+            const c = pool[idx];
+            ctx.beginPath();
+            ctx.arc(X(c.heatW), Y(c.tMaxK), 4.4, 0, Math.PI * 2);
+            ctx.fillStyle = VERM;
+            ctx.fill();
+            ctx.strokeStyle = '#FCFAF5';
+            ctx.lineWidth = 1.2;
+            ctx.stroke();
+        });
+        topIndices.forEach(idx => {
+            const c = pool[idx];
+            ctx.beginPath();
+            ctx.arc(X(c.heatW), Y(c.tMaxK), 8, 0, Math.PI * 2);
+            ctx.strokeStyle = BLUE;
+            ctx.lineWidth = 1.8;
+            ctx.stroke();
+        });
+
+        ctx.textAlign = 'left';
+        ctx.font = '10px ' + MONO;
+        ctx.fillStyle = VERM;
+        ctx.fillText('Pareto front', pad.l + 6, pad.t + 2);
+        ctx.fillStyle = BLUE;
+        ctx.fillText('Top-5 selected', pad.l + 88, pad.t + 2);
+        ctx.fillStyle = MUTED;
+        ctx.fillText('colour = inlet velocity', pad.l + 192, pad.t + 2);
+    }
+
+    function drawBench() {
+        const canvas = document.getElementById('benchChart');
+        if (!canvas) return;
+        const s = setupCanvas(canvas);
+        if (!s) return;
+        const ctx = s.ctx, w = s.w, h = s.h;
+        ctx.clearRect(0, 0, w, h);
+        const rows = [
+            { label: 'OpenFOAM CFD solve (~hours)', seconds: 7200, display: '~2 h', color: BLUE },
+            { label: 'HeatNet inference (demo)', seconds: 0.0035, display: '~3 ms', color: VERM }
+        ];
+        const lo = -3, hi = 4; // log10(seconds): 1 ms .. 10^4 s
+        const padL = 6, padR = 64;
+        const bw = w - padL - padR;
+        const barH = 30;
+        ctx.font = '11px ' + MONO;
+        rows.forEach((r, i) => {
+            const y = 34 + i * (barH + 54);
+            ctx.textAlign = 'left';
+            ctx.fillStyle = INK;
+            ctx.fillText(r.label, padL, y - 9);
+            const frac = (Math.log10(r.seconds) - lo) / (hi - lo);
+            ctx.fillStyle = '#EFEAE0';
+            ctx.fillRect(padL, y, bw, barH);
+            ctx.strokeStyle = GRID;
+            ctx.strokeRect(padL, y, bw, barH);
+            ctx.fillStyle = r.color;
+            ctx.fillRect(padL, y, Math.max(3, frac * bw), barH);
+            ctx.fillStyle = INK;
+            ctx.font = '600 12px ' + MONO;
+            ctx.fillText(r.display, padL + Math.max(3, frac * bw) + 8, y + barH / 2 + 4);
+            ctx.font = '11px ' + MONO;
+        });
+        ctx.fillStyle = MUTED;
+        ctx.textAlign = 'left';
+        ctx.fillText('log scale (seconds)  ·  target: ≥100× speed-up', padL, h - 10);
+    }
+
+    function drawScreen() {
+        const canvas = document.getElementById('screenChart');
+        if (!canvas || !topIndices.length) return;
+        const s = setupCanvas(canvas);
+        if (!s) return;
+        const ctx = s.ctx, w = s.w, h = s.h;
+        const pad = { l: 46, r: 14, t: 28, b: 40 };
+        const iw = w - pad.l - pad.r, ih = h - pad.t - pad.b;
+        ctx.clearRect(0, 0, w, h);
+        const vals = topIndices.map(i => pool[i].tMaxK);
+        let yMin = Math.floor(Math.min.apply(null, vals) - 4);
+        let yMax = Math.ceil(Math.max.apply(null, vals) + 4);
+        if (yMax - yMin < 10) { yMax += 5; yMin -= 5; }
+        const Y = v => pad.t + (yMax - v) / (yMax - yMin) * ih;
+        ctx.font = '10px ' + MONO;
+        ctx.strokeStyle = GRID;
+        ctx.fillStyle = MUTED;
+        for (let g = 0; g <= 3; g++) {
+            const yv = yMin + (yMax - yMin) * g / 3;
+            ctx.beginPath(); ctx.moveTo(pad.l, Y(yv)); ctx.lineTo(pad.l + iw, Y(yv)); ctx.stroke();
+            ctx.textAlign = 'right';
+            ctx.fillText(yv.toFixed(0), pad.l - 8, Y(yv) + 3);
+        }
+        const slot = iw / vals.length;
+        const barW = Math.min(60, slot * 0.62);
+        vals.forEach((v, k) => {
+            const x = pad.l + slot * k + (slot - barW) / 2;
+            const grad = ctx.createLinearGradient(0, Y(v), 0, pad.t + ih);
+            grad.addColorStop(0, '#D9480F');
+            grad.addColorStop(1, '#A31621');
+            ctx.fillStyle = grad;
+            ctx.fillRect(x, Y(v), barW, pad.t + ih - Y(v));
+            ctx.fillStyle = INK;
+            ctx.font = '600 11px ' + MONO;
+            ctx.textAlign = 'center';
+            ctx.fillText(v.toFixed(1) + ' K', x + barW / 2, Y(v) - 8);
+            ctx.font = '10px ' + MONO;
+            ctx.fillStyle = MUTED;
+            ctx.fillText(pool[topIndices[k]].caseId, x + barW / 2, pad.t + ih + 16);
+        });
+        ctx.save();
+        ctx.translate(12, pad.t + ih / 2); ctx.rotate(-Math.PI / 2);
+        ctx.textAlign = 'center';
+        ctx.fillStyle = INK;
+        ctx.fillText('Predicted Tmax [K]', 0, 0);
+        ctx.restore();
+    }
+
+    function renderTablesAndKpis() {
+        const tVals = pool.map(c => c.tMaxK), hVals = pool.map(c => c.heatW);
+        document.getElementById('dashCandidates').textContent = pool.length;
+        document.getElementById('dashTmaxRange').textContent =
+            Math.min.apply(null, tVals).toFixed(1) + ' – ' + Math.max.apply(null, tVals).toFixed(1) + ' K';
+        document.getElementById('dashHeatRange').textContent =
+            Math.min.apply(null, hVals).toFixed(2) + ' – ' + Math.max.apply(null, hVals).toFixed(2) + ' W';
+        document.getElementById('screenSucceeded').textContent = pool.length + '/' + pool.length;
+        document.getElementById('screenTopK').textContent = topIndices.length;
+        document.getElementById('screenFailures').textContent = '0';
+
+        const topRows = topIndices.map(i => pool[i]);
+        document.getElementById('dashTopTable').innerHTML = topRows.map(c =>
+            '<tr><td><strong>' + c.caseId + '</strong></td><td>' + c.finHeight.toFixed(1) + '</td><td>' + c.finThickness.toFixed(2) + '</td><td>' + c.finSpacing.toFixed(1) + '</td><td>' + c.nFins + '</td><td>' + c.inletVel.toFixed(2) + '</td><td>' + Math.round(c.heatFlux).toLocaleString('en-US') + '</td><td>' + c.tMaxK.toFixed(1) + '</td><td>' + c.heatW.toFixed(2) + '</td></tr>'
+        ).join('');
+        document.getElementById('screenTopTable').innerHTML = topRows.map(c =>
+            '<tr><td><strong>' + c.caseId + '</strong></td><td>' + c.tMaxK.toFixed(1) + '</td><td>' + c.heatW.toFixed(2) + '</td><td>' + c.finHeight.toFixed(1) + '</td><td>' + c.inletVel.toFixed(2) + '</td><td>' + Math.round(c.heatFlux).toLocaleString('en-US') + '</td></tr>'
+        ).join('');
+    }
+
+    function regenerate() {
+        const n = parseInt(document.getElementById('dashCount').value, 10) || 500;
+        const seed = parseInt(document.getElementById('dashSeedInput').value, 10) || 42;
+        buildPool(n, seed);
+        renderTablesAndKpis();
+        drawScatter();
+        if (document.getElementById('panel-screening').classList.contains('active')) drawScreen();
+    }
+
+    function activateTab(tab) {
+        document.querySelectorAll('.dash-tab').forEach(b => {
+            const on = b.dataset.tab === tab;
+            b.classList.toggle('active', on);
+            b.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+        document.querySelectorAll('.dash-panel').forEach(p => {
+            p.classList.toggle('active', p.id === 'panel-' + tab);
+        });
+        requestAnimationFrame(() => {
+            if (tab === 'explorer') drawScatter();
+            if (tab === 'benchmark') drawBench();
+            if (tab === 'screening') drawScreen();
+        });
+    }
+
+    document.querySelectorAll('.dash-tab').forEach(btn => {
+        btn.addEventListener('click', () => activateTab(btn.dataset.tab));
+    });
+    document.getElementById('dashRegen').addEventListener('click', regenerate);
+    document.getElementById('dashCount').addEventListener('change', regenerate);
+
+    let dashResizeTimer = null;
+    window.addEventListener('resize', () => {
+        clearTimeout(dashResizeTimer);
+        dashResizeTimer = setTimeout(() => {
+            if (document.getElementById('panel-explorer').classList.contains('active')) drawScatter();
+            if (document.getElementById('panel-benchmark').classList.contains('active')) drawBench();
+            if (document.getElementById('panel-screening').classList.contains('active')) drawScreen();
+        }, 120);
+    });
+
+    buildPool(500, 42);
+    renderTablesAndKpis();
+    requestAnimationFrame(drawScatter);
+}

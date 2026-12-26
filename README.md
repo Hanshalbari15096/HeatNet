@@ -449,6 +449,7 @@ print(ds)
 ## 🚀 Deployment
 
 The interactive showcase lives in [`website/`](website/) — plain HTML/CSS/JS, no build step, no server.
+It includes the **Phase 8 results dashboard** ([`#dashboard`](https://heatnet.hanshalbari.dev/#dashboard)) — a browser mirror of the four Streamlit tabs in [`src/app/dashboard.py`](src/app/dashboard.py) (Design Explorer, Prediction vs CFD, Physics QA, Screening Results), computing its LHS screening pool live in the browser.
 It is published from that one folder to **GitHub Pages on your own domain**, with a Vercel mirror of the same folder.
 
 <div align="center">
