@@ -1,0 +1,31 @@
+name: Diagnose Pages permissions
+
+on:
+  push:
+    branches:
+      - "**"
+  workflow_dispatch:
+
+permissions: write-all
+
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Report effective token permissions
+        run: |
+          echo "=== repo permissions for GITHUB_TOKEN ==="
+          curl -s -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
+            "https://api.github.com/repos/${{ github.repository }}" | jq '.permissions'
+          echo
+          echo "=== attempt POST /pages (create Pages site) ==="
+          curl -s -w "\nHTTP %{http_code}\n" -X POST \
+            -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
+            -H "Accept: application/vnd.github+json" \
+            -H "Content-Type: application/json" \
+            -d '{"source":{"branch":"main","path":"/website"}}' \
+            "https://api.github.com/repos/${{ github.repository }}/pages" | head -c 1200
+          echo
+          echo "=== attempt GET /pages ==="
+          curl -s -w "\nHTTP %{http_code}\n" -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
+            "https://api.github.com/repos/${{ github.repository }}/pages" | head -c 800
