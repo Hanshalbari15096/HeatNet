@@ -618,6 +618,44 @@ boundaryField
 """
 
 
+def fluid_alphat() -> str:
+    """Turbulent thermal diffusivity field required by compressible RAS.
+
+    The energy equation reads ``alphat`` alongside ``nut``; omitting it makes
+    the solver abort at startup ("cannot find file 0/fluid/alphat").
+    """
+    return foam_header("volScalarField", "alphat", "0") + """dimensions      [0 2 -1 0];
+internalField   uniform 0;
+boundaryField
+{
+    frontAndBack
+    {
+        type            empty;
+    }
+    inlet
+    {
+        type            fixedValue;
+        value           uniform 0;
+    }
+    outlet
+    {
+        type            calculated;
+        value           uniform 0;
+    }
+    top
+    {
+        type            alphatWallFunction;
+        value           uniform 0;
+    }
+    fluid_to_solid
+    {
+        type            alphatWallFunction;
+        value           uniform 0;
+    }
+}
+"""
+
+
 def solid_T(inlet_temp_k: float, heat_flux_w_m2: float) -> str:
     t = _fmt(inlet_temp_k)
     q = _fmt(heat_flux_w_m2)
@@ -736,6 +774,7 @@ def write_case_setup(
     (fluid0 / "k").write_text(fluid_k(velocity), encoding="utf-8")
     (fluid0 / "omega").write_text(fluid_omega(velocity), encoding="utf-8")
     (fluid0 / "nut").write_text(fluid_nut(), encoding="utf-8")
+    (fluid0 / "alphat").write_text(fluid_alphat(), encoding="utf-8")
 
     solid0 = case_dir / "0" / "solid"
     (solid0 / "T").write_text(solid_T(inlet_temp, heat_flux), encoding="utf-8")
