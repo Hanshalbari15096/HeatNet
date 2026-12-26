@@ -198,7 +198,7 @@ TOP_FV_SOLUTION = foam_header("dictionary", "fvSolution", "system") + """SIMPLE
 {
     energyCoupling
     {
-        iterations      10;
+        iterations      20;
         convergence
         {
             h               1e-5;
@@ -291,7 +291,7 @@ relaxationFactors
     equations
     {
         U               0.3;
-        h               0.4;
+        h               0.95;
         k               0.7;
         omega           0.7;
     }
@@ -351,7 +351,7 @@ relaxationFactors
     }
     equations
     {
-        h               0.5;
+        h               0.99;
     }
 }
 """

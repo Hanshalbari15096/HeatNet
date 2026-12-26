@@ -18,14 +18,14 @@ def test_cfd_case_writes_region_properties(tmp_path):
     assert "fluid   (fluid)" in rp
     assert "solid   (solid)" in rp
     solid_solver = (case / "system" / "solid" / "fvSolution").read_text()
-    assert "h               0.5;" in solid_solver
+    assert "h               0.99;" in solid_solver
     fluid_schemes = (case / "system" / "fluid" / "fvSchemes").read_text()
     assert "div(phi,h)      bounded Gauss upwind;" in fluid_schemes
     assert "wallDist" in fluid_schemes and "meshWave" in fluid_schemes
     top_solution = (case / "system" / "fvSolution").read_text()
     assert "energyCoupling" in top_solution
     fluid_solution = (case / "system" / "fluid" / "fvSolution").read_text()
-    assert "h               0.4;" in fluid_solution
+    assert "h               0.95;" in fluid_solution
     assert "kOmegaSST" in (case / "constant" / "fluid" / "turbulenceProperties").read_text()
     assert "laminar" in (case / "constant" / "solid" / "turbulenceProperties").read_text()
     for field in ("k", "omega", "nut", "alphat"):
