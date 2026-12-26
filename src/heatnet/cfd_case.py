@@ -26,6 +26,7 @@ All units are SI inside OpenFOAM; the manifest parameters are converted to SI he
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -718,6 +719,36 @@ boundaryField
     }}
 }}
 """
+
+
+# Fluid patches carrying RAS wall functions (k/nut/omega/alphat). gmshToFoam
+# emits every patch as type "patch", but wall-function patch fields enforce
+# type "wall" in polyMesh/boundary (checkType) and abort otherwise.
+FLUID_WALL_PATCHES = ("top", "fluid_to_solid")
+
+
+def ensure_fluid_wall_patch_types(case_dir: str | Path) -> list[str]:
+    """Set fluid wall-function patches to type ``wall`` in polyMesh/boundary.
+
+    Idempotent: patches already typed ``wall`` are left alone. Returns the
+    patch names whose type was (or already is) ``wall``. Raises if a required
+    patch is missing from the boundary file, so mesh/patch drift fails loudly
+    here instead of as a solver abort.
+    """
+    boundary = Path(case_dir) / "constant" / "fluid" / "polyMesh" / "boundary"
+    text = boundary.read_text(encoding="utf-8", errors="replace")
+    original = text
+    for name in FLUID_WALL_PATCHES:
+        pat = re.compile(rf"(\b{re.escape(name)}\s*\{{\s*type\s+)(patch|wall)(\s*;)")
+        text, n = pat.subn(rf"\g<1>wall\g<3>", text, count=1)
+        if n == 0:
+            raise RuntimeError(
+                f"fluid patch {name!r} not found in {boundary}; "
+                "mesh patch naming has drifted from the CHT dictionaries"
+            )
+    if text != original:
+        boundary.write_text(text, encoding="utf-8")
+    return list(FLUID_WALL_PATCHES)
 
 
 def write_case_setup(

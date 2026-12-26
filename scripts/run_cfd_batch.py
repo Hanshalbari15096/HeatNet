@@ -29,7 +29,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
-from heatnet.cfd_case import write_case_setup  # noqa: E402
+from heatnet.cfd_case import ensure_fluid_wall_patch_types, write_case_setup  # noqa: E402
 from heatnet.config import DEFAULT_CONFIG_PATH, load_config  # noqa: E402
 from heatnet.fvm import run_synthetic_case  # noqa: E402
 from heatnet.manifest import read_manifest, update_manifest  # noqa: E402
@@ -124,11 +124,14 @@ def prepare_case(case_dir: Path, cfg, row: dict[str, str]) -> dict[str, object]:
             if not (MESH_METRES_MIN_EXTENT <= extent <= MESH_METRES_MAX_EXTENT):
                 raise RuntimeError(f"mesh {region} extent {extent:.3g} unexpected after scaling")
 
+    wall_patches = ensure_fluid_wall_patch_types(case_dir)
+
     params = {name: float(row[name]) for name in cfg.dataset.parameters}
     write_case_setup(case_dir, cfg, params)
     return {
         "mesh_extents_m": extents_before,
         "scaled_to_metres": scale_regions,
+        "fluid_wall_patches": wall_patches,
     }
 
 
