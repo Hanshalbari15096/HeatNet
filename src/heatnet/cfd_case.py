@@ -515,7 +515,7 @@ def _inlet_omega(velocity_mps: float) -> float:
 
 def fluid_k(velocity_mps: float) -> str:
     k0 = _fmt(_inlet_tke(velocity_mps))
-    return foam_header("volScalarField", "k", "0") + f"""dimensions      [0 2 -2 0];
+    return foam_header("volScalarField", "k", "0") + f"""dimensions      [0 2 -2 0 0 0 0];
 internalField   uniform {k0};
 boundaryField
 {{
@@ -551,7 +551,7 @@ boundaryField
 
 def fluid_omega(velocity_mps: float) -> str:
     w0 = _fmt(_inlet_omega(velocity_mps))
-    return foam_header("volScalarField", "omega", "0") + f"""dimensions      [0 0 -1 0];
+    return foam_header("volScalarField", "omega", "0") + f"""dimensions      [0 0 -1 0 0 0 0];
 internalField   uniform {w0};
 boundaryField
 {{
@@ -586,7 +586,7 @@ boundaryField
 
 
 def fluid_nut() -> str:
-    return foam_header("volScalarField", "nut", "0") + """dimensions      [0 2 -1 0];
+    return foam_header("volScalarField", "nut", "0") + """dimensions      [0 2 -1 0 0 0 0];
 internalField   uniform 0;
 boundaryField
 {
@@ -624,7 +624,7 @@ def fluid_alphat() -> str:
     The energy equation reads ``alphat`` alongside ``nut``; omitting it makes
     the solver abort at startup ("cannot find file 0/fluid/alphat").
     """
-    return foam_header("volScalarField", "alphat", "0") + """dimensions      [0 2 -1 0];
+    return foam_header("volScalarField", "alphat", "0") + """dimensions      [0 2 -1 0 0 0 0];
 internalField   uniform 0;
 boundaryField
 {
