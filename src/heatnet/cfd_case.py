@@ -731,24 +731,51 @@ def ensure_fluid_wall_patch_types(case_dir: str | Path) -> list[str]:
     """Set fluid wall-function patches to type ``wall`` in polyMesh/boundary.
 
     Idempotent: patches already typed ``wall`` are left alone. Returns the
-    patch names whose type was (or already is) ``wall``. Raises if a required
-    patch is missing from the boundary file, so mesh/patch drift fails loudly
-    here instead of as a solver abort.
+    patch names whose type is ``wall``. Raises if a required patch is missing
+    from the boundary file, so mesh/patch drift fails loudly here instead of
+    as a solver abort.
+
+    The rewrite locates each patch block by brace matching and replaces only
+    its ``type`` entry, so it is insensitive to the exact entry order/spacing
+    gmshToFoam + splitMeshRegions emit (a header-regex version missed the
+    coupled patch block in the live pilot).
     """
     boundary = Path(case_dir) / "constant" / "fluid" / "polyMesh" / "boundary"
     text = boundary.read_text(encoding="utf-8", errors="replace")
     original = text
     for name in FLUID_WALL_PATCHES:
-        pat = re.compile(rf"(\b{re.escape(name)}\s*\{{\s*type\s+)(patch|wall)(\s*;)")
-        text, n = pat.subn(rf"\g<1>wall\g<3>", text, count=1)
-        if n == 0:
-            raise RuntimeError(
-                f"fluid patch {name!r} not found in {boundary}; "
-                "mesh patch naming has drifted from the CHT dictionaries"
-            )
+        text = _set_patch_type_wall(text, name, boundary)
     if text != original:
         boundary.write_text(text, encoding="utf-8")
     return list(FLUID_WALL_PATCHES)
+
+
+def _set_patch_type_wall(text: str, name: str, boundary: Path) -> str:
+    """Replace the ``type`` entry of patch ``name`` with ``wall`` in boundary text."""
+    m = re.search(rf'\b{re.escape(name)}\s*\{{', text)
+    if m is None:
+        raise RuntimeError(
+            f"fluid patch {name!r} not found in {boundary}; "
+            "mesh patch naming has drifted from the CHT dictionaries"
+        )
+    depth = 0
+    for i in range(m.end() - 1, len(text)):
+        if text[i] == "{":
+            depth += 1
+        elif text[i] == "}":
+            depth -= 1
+            if depth == 0:
+                block = text[m.start():i + 1]
+                new_block, n = re.subn(
+                    r"(\btype\s+)(patch|wall)(\s*;)", r"\g<1>wall\g<3>", block, count=1
+                )
+                if n == 0:
+                    raise RuntimeError(
+                        f"fluid patch {name!r} in {boundary} has no type entry"
+                    )
+                return text[:m.start()] + new_block + text[i + 1:]
+    raise RuntimeError(f"unbalanced braces in {boundary} after patch {name!r}")
+
 
 
 def write_case_setup(
