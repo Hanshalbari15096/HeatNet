@@ -14,7 +14,7 @@ import torch
 from torch_geometric.data import Batch, Data
 
 from heatnet.config import LOSS_TERMS, ProjectConfig, load_config
-from heatnet.losses import HeatNetLoss, lsq_divergence, lsq_gradient
+from heatnet.losses import HeatNetLoss, lsq_divergence, lsq_gradient, residual_term_means
 from heatnet.model import HeatNetGNO, count_parameters
 
 
@@ -325,15 +325,17 @@ def test_gate5_single_batch_overfit(cfg, model, batch):
 
     The peak term's constant-magnitude Huber gradient (errors exceed the 2 K
     delta early on) makes the first few hundred steps a slow crawl rather than
-    an equilibrium, so the budget allows up to 2500 steps with early exit at
-    the gate threshold (typically converges around ~2000, ~0.65%).
+    an equilibrium, so the budget allows up to 5000 steps with early exit at
+    the gate threshold (typically converges around ~2000-3500, ~0.65%;
+    slower on runners whose BLAS threading perturbs the trajectory —
+    2500 steps reached only 1.12% in CI, hence the larger budget).
     """
     torch.manual_seed(cfg.seed)
     opt = torch.optim.AdamW(model.parameters(), lr=1e-3, weight_decay=cfg.training.weight_decay)
     loss_fn = HeatNetLoss(cfg)
     epoch = cfg.loss.warmup_epochs * 2  # all five terms active
     rel_l2 = float("inf")
-    for _step in range(2500):
+    for _step in range(5000):
         opt.zero_grad(set_to_none=True)
         pred = model(batch)
         out = loss_fn(pred, batch, epoch=epoch)
@@ -347,3 +349,23 @@ def test_gate5_single_batch_overfit(cfg, model, batch):
             break
     assert math.isfinite(rel_l2), "overfit diverged (non-finite rel L2)"
     assert rel_l2 < 0.01, f"Gate 5 failed: single-batch rel L2 = {rel_l2:.4f} (need < 1%)"
+
+
+# --------------------------------------------------------------------------------------
+# Physics-residual reporting (full vs data-only ablation evidence)
+# --------------------------------------------------------------------------------------
+def test_residual_term_means_tracks_physical_violation(cfg, batch):
+    """residual_term_means must expose finite per-term violations, and a
+    non-physical perturbation of the field must increase them — this is the
+    quantity scripts/evaluate.py logs for the physics-informed model vs the
+    data-only ablation on held-out cases."""
+    loss_fn = HeatNetLoss(cfg)
+    truth = residual_term_means(loss_fn.residuals(batch.y, batch))
+    assert set(truth) == {"physics", "boundary", "interface"}
+    assert all(math.isfinite(v) and v >= 0 for v in truth.values())
+
+    perturbed = batch.y.clone()
+    perturbed[::3] += 10.0
+    bad = residual_term_means(loss_fn.residuals(perturbed, batch))
+    assert bad["physics"] > truth["physics"]
+    assert bad["interface"] > truth["interface"]

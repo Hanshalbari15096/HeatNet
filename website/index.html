@@ -132,7 +132,7 @@
                     </div>
                     <div class="spec">
                         <span class="spec-value">250</span>
-                        <span class="spec-label">CHT cases, QA-validated</span>
+                        <span class="spec-label">CHT cases, QA-validated <span class="spec-tag">Target</span></span>
                     </div>
                 </div>
             </div>
@@ -472,7 +472,7 @@
                         </tbody>
                     </table>
                 </div>
-                <p class="table-note">Acceptance thresholds (configs/default.yaml · evaluation): relative L<sub>2</sub> ≤ 5% · temperature MAE ≤ 2&nbsp;K · peak MAE ≤ 2&nbsp;K · speed-up ≥&nbsp;100×. Baseline values are produced by <span class="mono">train_baselines.py</span> + <span class="mono">evaluate.py</span> on the identical test split and replace the dashes once Gate&nbsp;6 runs — no placeholder results.</p>
+                <p class="table-note">Acceptance thresholds (configs/default.yaml · evaluation): relative L<sub>2</sub> ≤ 5% · temperature MAE ≤ 2&nbsp;K · peak MAE ≤ 2&nbsp;K · speed-up ≥&nbsp;100×. Baseline values are produced by <span class="mono">train_baselines.py</span> + <span class="mono">evaluate.py</span> on the identical test split and replace the dashes once Gate&nbsp;6 runs — no placeholder results. Until the OpenFOAM (docker) pilot completes, pipeline verification runs use the synthetic FVM fallback backend; measured values are published in the repo under <span class="mono">reports/</span>, labelled by backend.</p>
 
                 <p class="mini-label">Verification gates</p>
                 <div class="gates-grid">

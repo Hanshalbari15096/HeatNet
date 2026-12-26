@@ -564,6 +564,29 @@ class EvalRunner:
         else:
             self.record(6, "physics_ablation_gain", "WARN", "No data-only ablation row found in benchmark_summary.csv.")
 
+        # Physics-violation check: the full model should satisfy the PDE /
+        # interface residuals better than the data-only ablation on the
+        # identical test split (columns written by scripts/evaluate.py).
+        full_phys = _first_float(full_row, ("physics_residual_mean",))
+        full_iface = _first_float(full_row, ("interface_residual_mean",))
+        if ablation_row:
+            abl_phys = _first_float(ablation_row, ("physics_residual_mean",))
+            abl_iface = _first_float(ablation_row, ("interface_residual_mean",))
+        else:
+            abl_phys = abl_iface = None
+        if full_phys is not None and abl_phys is not None:
+            phys_detail = (
+                f"Mean PDE residual: full={full_phys:.6g} vs data-only={abl_phys:.6g}; "
+                f"interface flux-jump residual: full={full_iface} vs data-only={abl_iface}."
+            )
+            status = "PASS" if full_phys < abl_phys else "WARN"
+            self.record(6, "physics_residual_gain", status, phys_detail,
+                        {"physics_residual_mean": full_phys, "interface_residual_mean": full_iface})
+        else:
+            self.record(6, "physics_residual_gain", "WARN",
+                        "benchmark_summary.csv lacks physics_residual_mean for full/ablation rows "
+                        "(re-run scripts/evaluate.py to populate physics-residual columns).")
+
     # -----------------------------------------------------------------------
     # Phase 7: AI-Assisted Design Exploration & Top-K CFD Verification
     # -----------------------------------------------------------------------

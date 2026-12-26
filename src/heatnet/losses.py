@@ -114,6 +114,24 @@ def _mean_sq(values: Tensor, mask: Tensor) -> Tensor:
     return values[mask].pow(2).mean()
 
 
+def residual_term_means(residuals: dict[str, tuple[Tensor, Tensor]]) -> dict[str, float]:
+    """Mean-squared residual per composite term (physics/boundary/interface).
+
+    Sums the masked mean squares of each sub-residual, exactly as
+    ``HeatNetLoss.composite_terms`` weights them into the total loss, so an
+    evaluator can report the *physical violation of a prediction* (e.g. the
+    full physics-informed model vs. the data-only ablation) on held-out
+    cases alongside relative-L2 and peak-temperature errors. Sub-residuals
+    with empty masks contribute 0, matching the training objective.
+    """
+    return {
+        term: float(
+            sum(_mean_sq(residuals[key][0], residuals[key][1]) for key in keys).item()
+        )
+        for term, keys in _RESIDUAL_TERMS.items()
+    }
+
+
 # --------------------------------------------------------------------------------------
 # Scales (config + batch derived, never literal constants)
 # --------------------------------------------------------------------------------------
@@ -332,4 +350,5 @@ __all__ = [
     "lsq_divergence",
     "batch_scales",
     "loss_terms",
+    "residual_term_means",
 ]

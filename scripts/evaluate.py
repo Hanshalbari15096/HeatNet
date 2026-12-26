@@ -4,8 +4,11 @@
     python scripts/evaluate.py
     python scripts/evaluate.py --models heatnet fno --output artifacts/reports/benchmark_summary.csv
 
-Reports per-model mean rel L2 / MAE / peak MAE, mean per-case inference
-wall-clock, speed-up over the CFD runtime recorded in each case's
+Reports per-model mean rel L2 / MAE / peak MAE, mean PDE-physics /
+boundary / interface residual magnitudes (``HeatNetLoss.residuals`` on the
+physical prediction — the quantitative full-vs-data-only physics check),
+mean per-case inference wall-clock, speed-up over the CFD runtime recorded
+in each case's
 ``cfd_qa.json`` (``cfd_runtime_s``), and pass/fail against the evaluation
 targets in ``configs/default.yaml``.
 """
@@ -35,6 +38,7 @@ from heatnet.baselines import (  # noqa: E402
 )
 from heatnet.config import ProjectConfig, load_config  # noqa: E402
 from heatnet.graph_build import load_case_graph  # noqa: E402
+from heatnet.losses import HeatNetLoss, residual_term_means  # noqa: E402
 from heatnet.model import HeatNetGNO  # noqa: E402
 from heatnet.seed_utils import set_seed  # noqa: E402
 from heatnet.splits import read_splits  # noqa: E402
@@ -52,6 +56,19 @@ def case_metrics(t_pred: np.ndarray, t_true: np.ndarray) -> dict[str, float]:
         "mae_k": float(np.abs(err).mean()),
         "peak_mae_k": float(abs(t_pred.max() - t_true.max())),
     }
+
+
+def physics_metrics(loss: HeatNetLoss, data, t_pred: np.ndarray) -> dict[str, float]:
+    """Physical-violation terms of one prediction on one held-out graph.
+
+    Evaluates the same discrete residuals used in training
+    (``HeatNetLoss.residuals``) on the predicted Kelvin field, returning the
+    mean-squared physics / boundary / interface terms. Lower means the
+    prediction better satisfies the governing PDE, the boundary conditions
+    and the solid–fluid flux coupling — independent of field-error metrics.
+    """
+    t = torch.as_tensor(np.asarray(t_pred, dtype=np.float32)).reshape(-1, 1)
+    return residual_term_means(loss.residuals(t, data))
 
 
 def cfd_runtime(case_id: str, cfg: ProjectConfig) -> float | None:
@@ -182,6 +199,12 @@ def main(argv: list[str] | None = None) -> int:
     splits = read_splits(cfg.paths.resolve("splits", REPO_ROOT))
     test_ids = splits["test"]
     scorers = build_scorers(cfg, args.models)
+    # Shared graph store + loss for physics-residual reporting on every model
+    # (grid baselines included): residuals need the mesh graph's operators,
+    # masks and physical auxiliary fields, not a model forward pass.
+    eval_loss = HeatNetLoss(cfg)
+    eval_store = GraphStore.with_train_scaler(
+        cfg, cfg.paths.resolve("graphs", REPO_ROOT) / "graphs.h5")
 
     # per-case metrics
     per_model: dict[str, list[dict[str, float]]] = {m: [] for m in scorers}
@@ -197,9 +220,13 @@ def main(argv: list[str] | None = None) -> int:
             ms = (time.perf_counter() - t0) * 1000.0
             infer_ms[name].append(ms)
             m = case_metrics(pred, truth)
-            per_model[name].append(m)
+            phys = physics_metrics(eval_loss, eval_store.get(cid), pred)
+            per_model[name].append({**m, **phys})
             case_rows.append({"case_id": cid, "model": name,
                               **{k: round(v, 5) for k, v in m.items()},
+                              **{"physics_residual": round(phys["physics"], 6),
+                                 "boundary_residual": round(phys["boundary"], 6),
+                                 "interface_residual": round(phys["interface"], 6)},
                               "inference_ms": round(ms, 2)})
 
     runtimes = [r for r in (cfd_runtime(c, cfg) for c in test_ids) if r is not None]
@@ -216,11 +243,15 @@ def main(argv: list[str] | None = None) -> int:
         speedup = cfd_mean / (ms / 1000.0) if np.isfinite(cfd_mean) else float("nan")
         rows.append({
             "model": name,
+            "cfd_backend": cfg.cfd.backend,
             "n_test_cases": len(test_ids),
             "rel_l2_mean": round(rel, 5),
             "rel_l2_max": round(max(r["rel_l2"] for r in m), 5),
             "mae_k_mean": round(mae, 3),
             "peak_mae_k_mean": round(peak, 3),
+            "physics_residual_mean": round(float(np.mean([r["physics"] for r in m])), 6),
+            "boundary_residual_mean": round(float(np.mean([r["boundary"] for r in m])), 6),
+            "interface_residual_mean": round(float(np.mean([r["interface"] for r in m])), 6),
             "inference_ms_mean": round(ms, 2),
             "cfd_s_mean": round(cfd_mean, 2) if np.isfinite(cfd_mean) else "",
             "speedup": round(speedup, 1) if np.isfinite(speedup) else "",
@@ -245,14 +276,15 @@ def main(argv: list[str] | None = None) -> int:
         writer.writerows(case_rows)
 
     # pretty table
-    print(f"{'model':10s} {'rel L2':>8s} {'MAE K':>7s} {'peak K':>7s} {'ms/case':>8s} "
-          f"{'speedup':>9s}  targets")
+    print(f"{'model':10s} {'rel L2':>8s} {'MAE K':>7s} {'peak K':>7s} {'phys':>9s} "
+          f"{'iface':>9s} {'ms/case':>8s} {'speedup':>9s}  targets")
     for r in rows:
         flags = "".join(
             "Y" if r[k] else "n" for k in
             ("meets_rel_l2", "meets_mae", "meets_peak", "meets_speedup"))
         print(f"{r['model']:10s} {r['rel_l2_mean']:8.4f} {r['mae_k_mean']:7.2f} "
-              f"{r['peak_mae_k_mean']:7.2f} {r['inference_ms_mean']:8.1f} "
+              f"{r['peak_mae_k_mean']:7.2f} {r['physics_residual_mean']:9.4g} "
+              f"{r['interface_residual_mean']:9.4g} {r['inference_ms_mean']:8.1f} "
               f"{str(r['speedup']):>9s}  {flags}")
     print(f"targets: rel_l2<={ev.rel_l2_max}, MAE<={ev.mae_k_max} K, "
           f"peak<={ev.peak_mae_k_max} K, speedup>={ev.speedup_min}x")
