@@ -6,7 +6,7 @@ pyyaml>=6.0
 pydantic>=2.5
 
 # Graph learning & datasets
-torch>=2.2
+torch>=2.2,<2.16  # TorchScript frontend APIs (torch.jit.script) removed in 2.16; torch_geometric still calls torch.jit.script at import
 torch-geometric>=2.5
 h5py>=3.10
 
