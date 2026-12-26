@@ -723,36 +723,50 @@ boundaryField
 
 # Fluid patches carrying RAS wall functions (k/nut/omega/alphat). gmshToFoam
 # emits every patch as type "patch", but wall-function patch fields enforce
-# type "wall" in polyMesh/boundary (checkType) and abort otherwise.
-FLUID_WALL_PATCHES = ("top", "fluid_to_solid")
+# wall patches (checkType via isA<wallFvPatch>) and abort otherwise.
+# Only "top" needs flipping patch -> wall. The coupled patch must KEEP the
+# "mappedWall" type splitMeshRegions assigns it: mappedWall multiply-inherits
+# mappedPatchBase + wallFvPatch, so it satisfies BOTH the coupled BC's
+# mapped-patch requirement (turbulentTemperatureCoupledBaffleMixed) and the
+# wall functions' wall requirement. Flipping it to plain "wall" breaks the
+# coupling ("Type should be a mappedPatch") — verified live on the pilot host.
+FLUID_WALL_PATCHES = ("top",)
+FLUID_MAPPED_PATCHES = ("fluid_to_solid",)
 
 
 def ensure_fluid_wall_patch_types(case_dir: str | Path) -> list[str]:
-    """Set fluid wall-function patches to type ``wall`` in polyMesh/boundary.
+    """Enforce mesh patch types the fluid BCs require in polyMesh/boundary.
 
-    Idempotent: patches already typed ``wall`` are left alone. Returns the
-    patch names whose type is ``wall``. Raises if a required patch is missing
-    from the boundary file, so mesh/patch drift fails loudly here instead of
-    as a solver abort.
+    - ``FLUID_WALL_PATCHES`` (``top``): flipped to ``type wall;`` (gmshToFoam
+      emits ``patch``; wall-function fields abort in checkType otherwise).
+    - ``FLUID_MAPPED_PATCHES`` (``fluid_to_solid``): verified to still be a
+      ``mapped*`` type and left untouched (see FLUID_WALL_PATCHES note).
+
+    Idempotent. Returns the wall patches enforced. Raises if a required patch
+    is missing or has an unexpected type, so mesh/patch drift fails loudly
+    here instead of as a solver abort.
 
     The rewrite locates each patch block by brace matching and replaces only
     its ``type`` entry, so it is insensitive to the exact entry order/spacing
     gmshToFoam + splitMeshRegions emit (a header-regex version missed the
-    coupled patch block in the live pilot).
+    coupled patch block in the live pilot, and a patch|wall-only version
+    missed its ``mappedWall`` type).
     """
     boundary = Path(case_dir) / "constant" / "fluid" / "polyMesh" / "boundary"
     text = boundary.read_text(encoding="utf-8", errors="replace")
     original = text
     for name in FLUID_WALL_PATCHES:
         text = _set_patch_type_wall(text, name, boundary)
+    for name in FLUID_MAPPED_PATCHES:
+        text = _ensure_mapped_patch_type(text, name, boundary)
     if text != original:
         boundary.write_text(text, encoding="utf-8")
     return list(FLUID_WALL_PATCHES)
 
 
-def _set_patch_type_wall(text: str, name: str, boundary: Path) -> str:
-    """Replace the ``type`` entry of patch ``name`` with ``wall`` in boundary text."""
-    m = re.search(rf'\b{re.escape(name)}\s*\{{', text)
+def _find_patch_block(text: str, name: str, boundary: Path) -> tuple[int, int]:
+    """Return (start, end) span of patch ``name``'s block in boundary text."""
+    m = re.search(rf"\b{re.escape(name)}\s*\{{", text)
     if m is None:
         raise RuntimeError(
             f"fluid patch {name!r} not found in {boundary}; "
@@ -765,20 +779,49 @@ def _set_patch_type_wall(text: str, name: str, boundary: Path) -> str:
         elif text[i] == "}":
             depth -= 1
             if depth == 0:
-                block = text[m.start():i + 1]
-                # Accept any current type word: gmshToFoam writes "patch",
-                # but splitMeshRegions writes the coupled patch as
-                # "mappedWall" (with sampleRegion/samplePatch entries that
-                # become inert once the type is wall).
-                new_block, n = re.subn(
-                    r"(\btype\s+)[\w:]+(\s*;)", r"\g<1>wall\g<2>", block, count=1
-                )
-                if n == 0:
-                    raise RuntimeError(
-                        f"fluid patch {name!r} in {boundary} has no type entry"
-                    )
-                return text[:m.start()] + new_block + text[i + 1:]
+                return m.start(), i + 1
     raise RuntimeError(f"unbalanced braces in {boundary} after patch {name!r}")
+
+
+def _patch_type_word(block: str) -> str | None:
+    m = re.search(r"\btype\s+([\w:]+)", block)
+    return m.group(1) if m else None
+
+
+def _set_patch_type_wall(text: str, name: str, boundary: Path) -> str:
+    """Replace the ``type`` entry of patch ``name`` with ``wall`` in boundary text."""
+    lo, hi = _find_patch_block(text, name, boundary)
+    block = text[lo:hi]
+    # Accept any current type word: gmshToFoam writes "patch".
+    new_block, n = re.subn(r"(\btype\s+)[\w:]+(\s*;)", r"\g<1>wall\g<2>", block, count=1)
+    if n == 0:
+        raise RuntimeError(f"fluid patch {name!r} in {boundary} has no type entry")
+    return text[:lo] + new_block + text[hi:]
+
+
+def _ensure_mapped_patch_type(text: str, name: str, boundary: Path) -> str:
+    """Require patch ``name`` to keep a mapped* type (coupled interface).
+
+    Self-healing: an earlier version of this helper flipped the coupled
+    patch to plain ``wall`` (breaking the mapped coupling BC); if the block
+    still carries the mappedWall entries (``sampleRegion``), restore
+    ``mappedWall`` so already-prepared case directories recover on rerun.
+    """
+    lo, hi = _find_patch_block(text, name, boundary)
+    block = text[lo:hi]
+    ptype = _patch_type_word(block)
+    if ptype is not None and ptype.startswith("mapped"):
+        return text
+    if ptype == "wall" and "sampleRegion" in block:
+        new_block, n = re.subn(
+            r"(\btype\s+)[\w:]+(\s*;)", r"\g<1>mappedWall\g<2>", block, count=1
+        )
+        assert n == 1  # guaranteed by _patch_type_word match above
+        return text[:lo] + new_block + text[hi:]
+    raise RuntimeError(
+        f"coupled fluid patch {name!r} in {boundary} must keep a mapped* "
+        f"type (splitMeshRegions emits mappedWall), found {ptype!r}"
+    )
 
 
 

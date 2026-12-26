@@ -75,15 +75,16 @@ def test_ensure_fluid_wall_patch_types_rewrites_boundary(tmp_path):
         ")\n"
     )
     changed = ensure_fluid_wall_patch_types(tmp_path)
-    assert changed == ["top", "fluid_to_solid"]
+    assert changed == ["top"]
     text = boundary.read_text()
-    assert text.count("type wall;") == 2
+    assert text.count("type wall;") == 1  # only top flips; fluid_to_solid stays mappedWall
     assert "type empty;" in text
     assert text.count("type patch;") == 2  # inlet/outlet untouched
     assert "sampleRegion solid;" in text  # mappedWall extras preserved (inert)
+    assert "type mappedWall;" in text  # coupled patch keeps mapped type
     # idempotent
     ensure_fluid_wall_patch_types(tmp_path)
-    assert boundary.read_text().count("type wall;") == 2
+    assert boundary.read_text().count("type wall;") == 1
 
 
 def test_ensure_fluid_wall_patch_types_missing_patch_raises(tmp_path):
@@ -98,3 +99,29 @@ def test_ensure_fluid_wall_patch_types_missing_patch_raises(tmp_path):
         assert "top" in str(exc)
     else:
         raise AssertionError("missing wall patch must raise")
+
+
+def test_ensure_fluid_wall_patch_types_repairs_wall_coupled_patch(tmp_path):
+    """A coupled patch previously flipped to plain wall must be restored.
+
+    Regression: an earlier helper version flipped fluid_to_solid to wall,
+    breaking the mapped coupling BC; blocks still carrying sampleRegion
+    are restored to mappedWall on rerun.
+    """
+    from heatnet.cfd_case import ensure_fluid_wall_patch_types
+
+    boundary = tmp_path / "constant" / "fluid" / "polyMesh" / "boundary"
+    boundary.parent.mkdir(parents=True)
+    boundary.write_text(
+        "3\n(\n"
+        "    top\n    {\n        type patch;\n        faces (1);\n    }\n"
+        "    fluid_to_solid\n    {\n        type wall;\n"
+        "        sampleRegion solid;\n        samplePatch solid_to_fluid;\n"
+        "        faces (2);\n    }\n"
+        "    inlet\n    {\n        type patch;\n        faces (3);\n    }\n"
+        ")\n"
+    )
+    ensure_fluid_wall_patch_types(tmp_path)
+    text = boundary.read_text()
+    assert "type mappedWall;" in text
+    assert text.count("type wall;") == 1  # top only
