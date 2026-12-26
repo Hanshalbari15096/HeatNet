@@ -12,7 +12,7 @@
 [![Tests](https://img.shields.io/badge/Tests-141_passing-green.svg?style=for-the-badge)](tests/)
 
 [![Dataset](https://img.shields.io/badge/🤗_Dataset-HuggingFace-yellow.svg?style=for-the-badge)](https://huggingface.co/datasets/Hanshal15096/heatnet-cht-2d)
-[![Live Demo](https://img.shields.io/badge/🚀_Live_Demo-Vercel-black.svg?style=for-the-badge)](https://heatnet.vercel.app)
+[![Live Demo](https://img.shields.io/badge/🚀_Live_Demo-Vercel-black.svg?style=for-the-badge)](https://heatnet-zeta.vercel.app)
 
 ---
 
@@ -449,7 +449,7 @@ print(ds)
 - **Spec:** [`spec/`](spec/) — Original build plan (8 phases, 6 gates)
 - **Config:** [`configs/default.yaml`](configs/default.yaml) — Single source of truth
 - **Dataset:** [Hugging Face — heatnet-cht-2d](https://huggingface.co/datasets/Hanshal15096/heatnet-cht-2d)
-- **Live Demo:** [heatnet.vercel.app](https://heatnet.vercel.app)
+- **Live Demo:** [heatnet-zeta.vercel.app](https://heatnet-zeta.vercel.app)
 
 ---
 
@@ -461,6 +461,6 @@ print(ds)
 
 [![GitHub](https://img.shields.io/badge/GitHub-Repository-black.svg?style=for-the-badge&logo=github)](https://github.com/Hanshalbari15096/HeatNet)
 [![HuggingFace](https://img.shields.io/badge/🤗_Dataset-yellow.svg?style=for-the-badge)](https://huggingface.co/datasets/Hanshal15096/heatnet-cht-2d)
-[![Vercel](https://img.shields.io/badge/🚀_Live_Demo-black.svg?style=for-the-badge)](https://heatnet.vercel.app)
+[![Vercel](https://img.shields.io/badge/🚀_Live_Demo-black.svg?style=for-the-badge)](https://heatnet-zeta.vercel.app)
 
 </div>
