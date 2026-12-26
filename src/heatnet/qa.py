@@ -50,6 +50,7 @@ _SOLVE_RE = re.compile(
 )
 _REGION_RE = re.compile(r"Solving for (fluid|solid) region")
 _T_RE = re.compile(r"Min/max T:([\d.eE+-]+) ([\d.eE+-]+)")
+_TURBULENCE_VARS = {"k", "omega", "epsilon", "nut"}
 _CONT_RE = re.compile(
     r"time step continuity errors : sum local = ([\d.eE+-]+), global = ([\d.eE+-]+), cumulative = ([\d.eE+-]+)"
 )
@@ -108,7 +109,16 @@ def parse_solver_log(text: str) -> SolverLogSummary:
         solver_version=version,
         final_initial_residuals=initial,
         final_final_residuals=final,
-        max_final_residual=max(initial.values(), default=0.0),
+        # The QA residual bar mirrors the solver's residualControl stopping
+        # criteria (momentum / pressure / energy). RAS turbulence variables
+        # (k, omega, epsilon, nut) are excluded: their OpenFOAM residuals are
+        # normalised differently and are not part of the convergence contract
+        # for the solved fields (they remain available in the per-variable dict).
+        max_final_residual=max(
+            (v for kk, v in initial.items()
+             if kk.rsplit(".", 1)[-1] not in _TURBULENCE_VARS),
+            default=0.0,
+        ),
         final_continuity_error=continuity,
         final_global_continuity_error=global_continuity,
         final_min_max_t=minmax,

@@ -360,7 +360,7 @@ HeatNet/
 
 ### Phase 3 — CFD & QA
 
-- **Solver:** `chtMultiRegionSimpleFoam` — constant air (`rhoConst`, `hConst`, laminar) + aluminium (`heSolidThermo`/`constIso`).
+- **Solver:** `chtMultiRegionSimpleFoam` — constant air (`rhoConst`, `hConst`, RANS kOmegaSST — fin-gap Re reaches ~2e4, where steady laminar SIMPLE limit-cycles) + aluminium (`heSolidThermo`/`constIso`).
 - **BCs:** Inlet fixed U/T; outlet fixed p, zero-gradient T; top no-slip adiabatic; heated base uniform flux with `externalWallHeatFluxTemperature`; interface conformal mapped-wall coupling.
 - **Numerics:** Steady SIMPLE, first-order upwind momentum, bounded `vanLeer` enthalpy, `SIMPLE.energyCoupling` inner iterations (≤ 5, h residual 1e-5).
 - **QA checks:** Max initial residual ≤ 1e-4, continuity ≤ 1e-3, iterations ≥ 200, T_max ≤ 600 K, mean speed ≥ 1e-4 m/s, energy balance ≤ 2%.

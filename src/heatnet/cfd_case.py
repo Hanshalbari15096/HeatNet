@@ -6,15 +6,20 @@ into the ``fluid`` and ``solid`` regions (Phase 2, ``openfoam.run_mesh_pipeline`
 
 Physics
 -------
-* Fluid (air): laminar, constant properties, ``rhoConst`` equation of state (density
-  fixed at ``materials.fluid.rho``), no gravity.  Energy equation is the constant-property
-  advection-diffusion equation rho*cp*(u.grad T) = div(k grad T).
+* Fluid (air): RANS kOmegaSST, constant properties, ``rhoConst`` equation of state
+  (density fixed at ``materials.fluid.rho``), no gravity.  Energy equation is the
+  constant-property advection-diffusion equation rho*cp*(u.grad T) = div(k grad T)
+  with turbulent diffusivity folded into ``nuEff``/``alphaEff``.  RAS (not laminar)
+  because the fin-gap Reynolds number reaches ~2e4 at the top of the parameter
+  range, where steady laminar SIMPLE limit-cycles on fin-tip separation (live
+  pilot, corner case hn-0002); the solid region keeps the laminar dictionary
+  (unused for conduction-only physics).
 * Solid (aluminium): constant isotropic conductivity, ``heatedBase`` receives the design
   heat flux ``heat_flux_w_m2``; all other solid outer boundaries are adiabatic.
 * Fluid boundaries: uniform velocity and temperature at ``inlet``, fixed static pressure
   at ``outlet``, no-slip adiabatic ``top`` wall, no-slip ``fluid_to_solid`` interface.
 * Solid-fluid interfaces are conformal mapped walls coupled with
-  ``compressible::turbulentTemperatureCoupledBaffleMixed`` (works for laminar flow).
+  ``compressible::turbulentTemperatureCoupledBaffleMixed``.
 
 All units are SI inside OpenFOAM; the manifest parameters are converted to SI here.
 """
@@ -139,6 +144,17 @@ mixture
 TURBULENCE_PROPERTIES = foam_header("dictionary", "turbulenceProperties", "constant") + """simulationType  laminar;
 """
 
+# Fluid-region turbulence model (see module docstring). The solid region keeps
+# the laminar dictionary above; it is not used by the conduction-only solid.
+FLUID_RAS_PROPERTIES = foam_header("dictionary", "turbulenceProperties", "constant") + """simulationType  RAS;
+RAS
+{
+    RASModel        kOmegaSST;
+    turbulence      on;
+    printCoeffs     on;
+}
+"""
+
 GRAVITY = foam_header("dictionary", "g", "constant").replace(
     "class       dictionary;", "class       uniformDimensionedVectorField;"
 ) + """dimensions      [0 1 -2 0 0 0 0];
@@ -204,6 +220,8 @@ divSchemes
     div(phi,U)      bounded Gauss upwind;
     div(phi,h)      bounded Gauss upwind;
     div(phi,K)      bounded Gauss upwind;
+    div(phi,k)      bounded Gauss upwind;
+    div(phi,omega)  bounded Gauss upwind;
     div(phid,p)     bounded Gauss upwind;
     div(((rho*nuEff)*dev2(T(grad(U))))) Gauss linear;
 }
@@ -237,7 +255,7 @@ FLUID_FV_SOLUTION = foam_header("dictionary", "fvSolution", "system") + """solve
         tolerance       1e-8;
         relTol          0.01;
     }
-    "(U|h|k|epsilon)"
+    "(U|h|k|omega|epsilon)"
     {
         solver          PBiCGStab;
         preconditioner  DILU;
@@ -269,6 +287,8 @@ relaxationFactors
     {
         U               0.3;
         h               0.4;
+        k               0.7;
+        omega           0.7;
     }
 }
 """
@@ -478,6 +498,126 @@ boundaryField
 """
 
 
+# Inlet turbulence specification for the RAS fluid: 5% intensity with a
+# mixing length at the fin-gap scale. k0/omega0 follow the standard
+# turbulentIntensityKineticEnergyInlet / mixing-length relations.
+TURBULENT_INTENSITY = 0.05
+MIXING_LENGTH_M = 0.01
+
+
+def _inlet_tke(velocity_mps: float) -> float:
+    return 1.5 * (TURBULENT_INTENSITY * velocity_mps) ** 2
+
+
+def _inlet_omega(velocity_mps: float) -> float:
+    return _inlet_tke(velocity_mps) ** 0.5 / (0.09 ** 0.25 * MIXING_LENGTH_M)
+
+
+def fluid_k(velocity_mps: float) -> str:
+    k0 = _fmt(_inlet_tke(velocity_mps))
+    return foam_header("volScalarField", "k", "0") + f"""dimensions      [0 2 -2 0];
+internalField   uniform {k0};
+boundaryField
+{{
+    frontAndBack
+    {{
+        type            empty;
+    }}
+    inlet
+    {{
+        type            turbulentIntensityKineticEnergyInlet;
+        intensity       {TURBULENT_INTENSITY};
+        value           uniform {k0};
+    }}
+    outlet
+    {{
+        type            inletOutlet;
+        inletValue      uniform {k0};
+        value           uniform {k0};
+    }}
+    top
+    {{
+        type            kqRWallFunction;
+        value           uniform 0.0001;
+    }}
+    fluid_to_solid
+    {{
+        type            kqRWallFunction;
+        value           uniform 0.0001;
+    }}
+}}
+"""
+
+
+def fluid_omega(velocity_mps: float) -> str:
+    w0 = _fmt(_inlet_omega(velocity_mps))
+    return foam_header("volScalarField", "omega", "0") + f"""dimensions      [0 0 -1 0];
+internalField   uniform {w0};
+boundaryField
+{{
+    frontAndBack
+    {{
+        type            empty;
+    }}
+    inlet
+    {{
+        type            turbulentMixingLengthFrequencyInlet;
+        mixingLength    {MIXING_LENGTH_M};
+        value           uniform {w0};
+    }}
+    outlet
+    {{
+        type            inletOutlet;
+        inletValue      uniform {w0};
+        value           uniform {w0};
+    }}
+    top
+    {{
+        type            omegaWallFunction;
+        value           uniform {w0};
+    }}
+    fluid_to_solid
+    {{
+        type            omegaWallFunction;
+        value           uniform {w0};
+    }}
+}}
+"""
+
+
+def fluid_nut() -> str:
+    return foam_header("volScalarField", "nut", "0") + """dimensions      [0 2 -1 0];
+internalField   uniform 0;
+boundaryField
+{
+    frontAndBack
+    {
+        type            empty;
+    }
+    inlet
+    {
+        type            fixedValue;
+        value           uniform 0;
+    }
+    outlet
+    {
+        type            calculated;
+        value           uniform 0;
+    }
+    top
+    {
+        type            nutUSpaldingWallFunction;
+        value           uniform 0;
+    }
+    fluid_to_solid
+    {
+        type            nutUSpaldingWallFunction;
+        value           uniform 0;
+    }
+}
+"""
+
+
 def solid_T(inlet_temp_k: float, heat_flux_w_m2: float) -> str:
     t = _fmt(inlet_temp_k)
     q = _fmt(heat_flux_w_m2)
@@ -576,7 +716,7 @@ def write_case_setup(
     (constant / "fluid" / "thermophysicalProperties").write_text(
         fluid_thermophysical_properties(cfg), encoding="utf-8"
     )
-    (constant / "fluid" / "turbulenceProperties").write_text(TURBULENCE_PROPERTIES, encoding="utf-8")
+    (constant / "fluid" / "turbulenceProperties").write_text(FLUID_RAS_PROPERTIES, encoding="utf-8")
     (constant / "solid" / "thermophysicalProperties").write_text(
         solid_thermophysical_properties(cfg), encoding="utf-8"
     )
@@ -593,6 +733,9 @@ def write_case_setup(
     (fluid0 / "U").write_text(fluid_U(velocity), encoding="utf-8")
     (fluid0 / "p").write_text(fluid_p(), encoding="utf-8")
     (fluid0 / "p_rgh").write_text(fluid_p_rgh(), encoding="utf-8")
+    (fluid0 / "k").write_text(fluid_k(velocity), encoding="utf-8")
+    (fluid0 / "omega").write_text(fluid_omega(velocity), encoding="utf-8")
+    (fluid0 / "nut").write_text(fluid_nut(), encoding="utf-8")
 
     solid0 = case_dir / "0" / "solid"
     (solid0 / "T").write_text(solid_T(inlet_temp, heat_flux), encoding="utf-8")

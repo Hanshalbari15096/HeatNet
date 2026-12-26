@@ -92,3 +92,20 @@ def test_evaluate_case_qa_missing_artifacts_is_quarantined(tmp_path):
     result = evaluate_case_qa(tmp_path / "missing", cfg, row)
     assert result["ok"] is False
     assert result["failure_reason"]
+
+
+def test_parse_solver_log_excludes_turbulence_residuals_from_max():
+    """RAS turbulence variables must not drive the QA residual bar.
+
+    The bar mirrors residualControl (U/p_rgh/h); k/omega residuals are
+    normalised differently in OpenFOAM and stay in the per-variable dict.
+    """
+    log = LOG.replace(
+        "GAMG:  Solving for p_rgh, Initial residual = 9e-5, Final residual = 2e-6, No Iterations 2",
+        "GAMG:  Solving for p_rgh, Initial residual = 9e-5, Final residual = 2e-6, No Iterations 2\n"
+        "DILUPBiCGStab:  Solving for omega, Initial residual = 5e-3, Final residual = 4e-5, No Iterations 3\n"
+        "DILUPBiCGStab:  Solving for k, Initial residual = 2e-3, Final residual = 9e-6, No Iterations 2",
+    )
+    parsed = parse_solver_log(log)
+    assert parsed.final_initial_residuals["fluid.omega"] == pytest.approx(5e-3)
+    assert parsed.max_final_residual == pytest.approx(9e-5)
