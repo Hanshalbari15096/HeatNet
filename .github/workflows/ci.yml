@@ -1,0 +1,44 @@
+name: CI — tests & HeatNet phase-gate evals
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run test suite (141 tests incl. Gate 5 overfit)
+        run: python -m pytest -q
+
+      # Artifact-free phases of the phase-gate scorecard: repository/config
+      # structure (1), model+loss modules (5), dashboard/reproducibility (8).
+      # Phases 2-4/6-7 need generated artifacts (artifacts/reports/*) and are
+      # run locally / in the pipeline, not in CI. Non-strict: missing optional
+      # host tools (e.g. OpenFOAM on the synthetic backend) report as WARN.
+      - name: Run HeatNet eval scorecard (phases 1, 5, 8)
+        run: python heatnet_evals.py --phase 1,5,8 --repo . --json-out artifacts/reports/eval_ci.json

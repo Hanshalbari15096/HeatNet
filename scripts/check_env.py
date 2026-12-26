@@ -107,7 +107,8 @@ def main(argv: list[str] | None = None) -> int:
                     "OpenFOAM",
                     SKIP,
                     "cfd.backend=synthetic: built-in finite-volume solver selected; "
-                    "Docker/OpenFOAM not required for this run",
+                    "Docker/OpenFOAM not required for this run — ground-truth runs: "
+                    "scripts/openfoam_pilot.sh",
                 )
             )
         else:

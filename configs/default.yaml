@@ -118,7 +118,10 @@ cfd:
   # synthetic: built-in finite-volume CHT solver (works without Docker/OpenFOAM).
   # Switch to `docker` on hosts with Docker for ground-truth OpenFOAM runs.
   backend: synthetic
-  image: opencfd/openfoam-default:latest
+  # Pinned: the v2312 image still ships chtMultiRegionSimpleFoam, which these
+  # dictionaries target. Newer images renamed the multi-region solvers to
+  # foamMultiRun — bump this tag only after scripts/openfoam_pilot.sh passes.
+  image: opencfd/openfoam-default:2312
   # OpenFOAM multi-region steady-state CHT solver, verified by scripts/check_env.py.
   # chtMultiRegionSimpleFoam in OpenFOAM <= v10; foamMultiRun (modular multi-region) in v11+.
   solver: chtMultiRegionSimpleFoam

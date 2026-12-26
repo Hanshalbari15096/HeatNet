@@ -224,12 +224,23 @@ flowchart LR
 
 | Gate | Status | Description |
 |:----:|:------:|-------------|
-| Gate 1 — Environment | ✅ | Dependencies, OpenFOAM probe, config validation |
-| Gate 2 — Mesh | ✅ | `checkMesh` passes for pilot meshes |
-| Gate 3 — Data | ✅ | ≥ 120 QA-passed CFD cases |
+| Gate 1 — Environment | ✅ | Dependencies, config validation; OpenFOAM probe runs under the `docker` backend (SKIP on `synthetic`) |
+| Gate 2 — Mesh | ✅ | `checkMesh` passes for pilot meshes under `docker`; structural mesh validation under `synthetic` |
+| Gate 3 — Data | ✅ | ≥ 120 QA-passed cases on the `synthetic` backend; the OpenFOAM (`docker`) batch is the pending ground-truth run (see below) |
 | Gate 4 — Splits | ✅ | Family-level, leakage-free, quarantine-adaptive |
 | Gate 5 — Model | ✅ | Overfit test passes |
-| Gate 6 — Benchmark | ✅ | Identical test split, speed-up reported |
+| Gate 6 — Benchmark | ✅ | Identical test split, speed-up reported — currently evaluated on `synthetic`-backend data; OpenFOAM numbers land in [`reports/`](reports/) once the docker batch completes |
+
+### CFD backend — `synthetic` (dev/CI) vs OpenFOAM `docker` (ground truth)
+
+The pipeline has two interchangeable CFD backends behind the same case/QA/graph interfaces:
+
+| Backend (`cfd.backend`) | Solver | Where it runs | Status |
+|:--|:--|:--|:--|
+| `synthetic` (committed default) | Built-in finite-volume CHT solver (`src/heatnet/fvm.py`, prescribed inlet profile) | Anywhere — no Docker needed; this is what CI and the 141 tests exercise | ✅ Gates 1–6 verified end-to-end on this backend |
+| `docker` | OpenFOAM `chtMultiRegionSimpleFoam` (`src/heatnet/cfd_case.py` + `openfoam.py`, image pinned to `opencfd/openfoam-default:2312`) | Docker hosts only | Implemented end-to-end; **live pilot pending** — run `bash scripts/openfoam_pilot.sh` (meshes + solves pilot cases and reports Phase-3 QA), then the 120-case Milestone A and 250-case Milestone B batches |
+
+Until that OpenFOAM batch has run, every quantitative figure in this README, on the website, and in the Hugging Face card is a **target** (`< 5%`, `< 2 K`, `≥ 100×`), not a measurement. Measured results are committed under [`reports/`](reports/) with an explicit `cfd_backend` column once available, and the dashboard/website numbers are updated from the same files. (A multi-fidelity shortcut — pretrain on `synthetic`, fine-tune/evaluate on 30–50 real OpenFOAM cases — is documented in `reports/README.md`.)
 
 ---
 
@@ -388,7 +399,7 @@ HeatNet/
 | 5 (Model) | `pytest tests/test_model_and_loss.py` | Overfit test passes |
 | 6 (Benchmark) | `python scripts/evaluate.py` | Identical test split, speed-up ≥ 100× |
 
-Gate evidence → `artifacts/reports/*.json`
+Gate evidence → `artifacts/reports/*.json` · committed benchmark evidence → [`reports/`](reports/) (labelled by `cfd_backend`)
 
 ---
 
@@ -493,16 +504,6 @@ The Vercel project is still linked to this repository (`main` → root directory
 | Output directory | *(none — files served as-is)* |
 | Production branch | `main` |
 | Custom domain | *(removed — GitHub Pages owns it)* |
-
-<details>
-<summary>⚠️ <b>Making heatnet-zeta.vercel.app public too</b></summary>
-
-The team has **Deployment Protection** enabled, so the bare `heatnet-zeta.vercel.app` URL asks
-visitors to sign in to Vercel. To publish that mirror openly, disable *Vercel Authentication*
-for the `heatnet` project only (**Settings → Deployment Protection**) — or set
-`ssoProtection` to `null` via `PATCH https://api.vercel.com/v9/projects/heatnet`.
-
-</details>
 
 ---
 
