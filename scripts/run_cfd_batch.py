@@ -34,6 +34,7 @@ from heatnet.config import DEFAULT_CONFIG_PATH, load_config  # noqa: E402
 from heatnet.fvm import run_synthetic_case  # noqa: E402
 from heatnet.manifest import read_manifest, update_manifest  # noqa: E402
 from heatnet.openfoam import (  # noqa: E402
+    _first_fatal,
     polymesh_max_extent,
     run_change_dictionary,
     run_openfoam_script,
@@ -173,7 +174,9 @@ def run_one(case_id: str, row: dict[str, str], cfg, raw_root: Path) -> tuple[str
             log_path = case_dir / f"log.{cfg.cfd.solver}"
             log_text = log_path.read_text(encoding="utf-8", errors="replace") if log_path.exists() else ""
             if rc_value != 0 or "FOAM FATAL" in log_text or not log_text.rstrip().endswith("End"):
-                raise RuntimeError(f"solver failed rc={rc_value}; see log.{cfg.cfd.solver}")
+                fatal = _first_fatal(log_text)
+                detail = f" ({fatal[0]})" if fatal else ""
+                raise RuntimeError(f"solver failed rc={rc_value}; see log.{cfg.cfd.solver}{detail}")
 
             vtk_result = run_vtk_export(case_dir, cfg.cfd.image, timeout_s=300)
             vtk_rc_path = case_dir / "log.foamToVTK.rc"

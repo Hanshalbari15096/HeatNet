@@ -30,7 +30,9 @@ def test_cfd_case_writes_region_properties(tmp_path):
     assert "laminar" in (case / "constant" / "solid" / "turbulenceProperties").read_text()
     for field in ("k", "omega", "nut", "alphat"):
         assert (case / "0" / "fluid" / field).is_file()
-    assert "alphatJayatillekeWallFunction" in (case / "0" / "fluid" / "alphat").read_text()
+    alphat_text = (case / "0" / "fluid" / "alphat").read_text()
+    assert "alphatJayatillekeWallFunction" in alphat_text
+    assert "dimensions      [1 -1 -1 0 0 0 0];" in alphat_text
 
 
 def test_cfd_case_has_si_interface_and_flux(tmp_path):
