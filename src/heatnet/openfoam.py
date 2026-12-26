@@ -9,6 +9,7 @@ environment automatically. Later phases reuse ``run_openfoam_script`` for CFD ru
 
 from __future__ import annotations
 
+import os
 import re
 import shutil
 import subprocess
@@ -171,6 +172,22 @@ class MeshPipelineResult:
         }
 
 
+
+def host_user_args() -> list[str]:
+    """``docker run`` user mapping so container outputs are host-owned.
+
+    Without this the container runs as root and every file it creates in the
+    mounted case directory is root-owned; later host-side steps (Phase-3
+    solver dictionaries, dataset build) then fail with PermissionError.
+    HOME is redirected because an arbitrary uid has no passwd home for the
+    OpenFOAM environment to initialise. Windows hosts have no getuid and
+    Docker Desktop file sharing handles ownership there, so this is a no-op.
+    """
+    if hasattr(os, "getuid") and hasattr(os, "getgid"):
+        return ["--user", f"{os.getuid()}:{os.getgid()}", "-e", "HOME=/tmp"]
+    return []
+
+
 def run_openfoam_script(image: str, case_dir: str | Path, script: str, timeout_s: int = 300) -> CommandResult:
     """Run a bash snippet inside the OpenFOAM container with ``case_dir`` mounted at /case."""
     docker = shutil.which("docker")
@@ -183,6 +200,7 @@ def run_openfoam_script(image: str, case_dir: str | Path, script: str, timeout_s
         docker,
         "run",
         "--rm",
+        *host_user_args(),
         "-v",
         mount,
         "-w",

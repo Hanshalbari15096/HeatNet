@@ -54,3 +54,23 @@ def test_artifact_dirs_are_created_and_writable(tmp_path: Path):
 
 def test_git_commit_outside_repo_is_uncommitted(tmp_path: Path):
     assert env.git_commit(tmp_path) == "uncommitted"
+
+
+def test_host_user_args_map_container_user_to_host_uid():
+    """Regression: docker-run must not create root-owned files in /case.
+
+    Root-owned outputs from the meshing container made every Phase-3 host
+    write into the case dirs fail with PermissionError on the first live
+    OpenFOAM pilot.
+    """
+    import os
+
+    from heatnet.openfoam import host_user_args
+
+    args = host_user_args()
+    if hasattr(os, "getuid"):
+        assert args[0] == "--user"
+        assert args[1] == f"{os.getuid()}:{os.getgid()}"
+        assert args[2:] == ["-e", "HOME=/tmp"]
+    else:  # Windows: Docker Desktop handles ownership, mapping is a no-op
+        assert args == []
